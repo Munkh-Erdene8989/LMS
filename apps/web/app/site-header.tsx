@@ -8,6 +8,7 @@ import { api } from '@/lib/client-api';
 import { useViewer } from '@/lib/viewer';
 import { t } from '@/lib/i18n';
 import { CreditPill } from './ui/credit-pill';
+import { LogoMark } from './ui/logo';
 import { Dialog } from './ui/dialog';
 import { Skeleton } from './ui/skeleton';
 import styles from './site-header.module.css';
@@ -176,6 +177,7 @@ export function SiteHeader() {
   return (
     <header className={`${styles.header} ${scrolled ? styles.scrolled : ''} ${searchOpen ? styles.searching : ''}`}>
       <Link href="/" className={styles.brand}>
+        <LogoMark size={24} className={styles.brandMark} />
         {BRAND.name}
       </Link>
 

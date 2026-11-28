@@ -33,9 +33,17 @@
 }
 
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-weight: 700;
   font-size: 1.0625rem;
   letter-spacing: -0.02em;
+}
+
+.brandMark {
+  flex-shrink: 0;
+  color: var(--accent);
 }
 
 .nav {

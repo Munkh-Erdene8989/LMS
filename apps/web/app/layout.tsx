@@ -11,6 +11,7 @@ import { ConfirmProvider } from './ui/confirm';
 import { ToastProvider } from './ui/toast';
 import { DemoBadge } from './ui/demo-badge';
 import { ThemeToggle } from './theme-toggle';
+import { LogoMark } from './ui/logo';
 import styles from './shell.module.css';
 import './globals.css';
 
@@ -62,6 +63,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <div className={styles.cols}>
             <div className={styles.about}>
               <Link href="/" className={styles.footBrand}>
+                <LogoMark size={22} className={styles.footBrandMark} />
                 {BRAND.name}
               </Link>
               <p className={styles.tagline}>{t('shell.footerTagline')}</p>
