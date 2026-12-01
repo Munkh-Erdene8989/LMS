@@ -8,7 +8,7 @@ import { LearningController } from './learning.controller';
 import { LearningService } from './learning.service';
 import { QuizAttemptsService } from './quiz-attempts.service';
 import { QuizFilesController } from './quiz-files.controller';
-import { QUIZ_ATTEMPT_PORT, QuizFilesService, StubQuizAttemptPort } from './quiz-files.service';
+import { QUIZ_ATTEMPT_PORT, QuizFilesService, PrismaQuizAttemptPort } from './quiz-files.service';
 import { QuizGradingController } from './quiz-grading.controller';
 import { QuizGradingService } from './quiz-grading.service';
 import { QuizSummaryController } from './quiz-summary.controller';
@@ -35,8 +35,7 @@ import { QuizSummaryService } from './quiz-summary.service';
     QuizGradingService,
     QuizFilesService,
     QuizSummaryService,
-    // STUB: integration-д бодит attempt port-оор солино.
-    { provide: QUIZ_ATTEMPT_PORT, useClass: StubQuizAttemptPort },
+    { provide: QUIZ_ATTEMPT_PORT, useClass: PrismaQuizAttemptPort },
   ],
   exports: [LearningService, CertificatesService, QuizAttemptsService, QuizGradingService, QuizFilesService],
 })

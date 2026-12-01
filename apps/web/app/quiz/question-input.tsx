@@ -8,7 +8,7 @@ import type { QuizAnswerV2, QuizAttemptOrder, QuizQuestion } from './quiz-types'
 import styles from './quiz.module.css';
 
 /** Файл асуултын upload: файлыг хадгалаад хадгалалтын түлхүүр буцаана (явцыг `onProgress` 0–100). */
-export type QuizFileUploader = (file: File, onProgress: (percent: number) => void) => Promise<{ key: string }>;
+export type QuizFileUploader = (file: File, questionId: string, onProgress: (percent: number) => void) => Promise<{ key: string }>;
 
 export interface QuestionInputProps {
   question: QuizQuestion;
@@ -266,7 +266,7 @@ function FileInput({
     }
     setProgress(0);
     try {
-      const { key } = await uploadFile(file, setProgress);
+      const { key } = await uploadFile(file, q.id, setProgress);
       setNames((n) => ({ ...n, [key]: file.name }));
       onChange([...keys, key]);
     } catch (err) {

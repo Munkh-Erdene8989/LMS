@@ -41,6 +41,7 @@ import { PromptDialog } from '../../prompt-dialog';
 import s from '../../teacher.module.css';
 import { useUnsavedWarning } from '../../use-unsaved';
 import { QuizResponses } from './quiz-responses';
+import { QuizLessonContext } from '../../../quiz/quiz-media';
 import { QuizEditor } from './quiz/quiz-editor';
 import { quizV2From } from './quiz/quiz-model';
 
@@ -786,7 +787,7 @@ function LessonEditor({
         )}
 
         {lesson.type === 'QUIZ' &&
-          (contentLocked ? <LessonContentPreview lesson={lesson} /> : <QuizEditor value={quiz} onChange={setQuiz} />)}
+          (contentLocked ? <LessonContentPreview lesson={lesson} /> : <QuizLessonContext.Provider value={lesson.id}><QuizEditor value={quiz} onChange={setQuiz} /></QuizLessonContext.Provider>)}
 
         {lesson.type === 'ASSIGNMENT' &&
           (contentLocked ? (

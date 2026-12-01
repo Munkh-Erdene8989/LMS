@@ -10,6 +10,7 @@ import { Button } from '../ui/button';
 import { useToast } from '../ui/toast';
 import type { QuizFileUploader } from './question-input';
 import { missingRequired, nextStep, questionsOfSection, toAnswerMap, walkPath, type AnswerMap } from './quiz-flow';
+import { QuizLessonContext } from './quiz-media';
 import { QuizResultView, resultPhase } from './quiz-result';
 import { QuizSectionView } from './quiz-section-view';
 import type { LearnerQuiz, QuizAnswerV2, QuizAttemptV2, QuizStateV2 } from './quiz-types';
@@ -144,11 +145,11 @@ export function QuizPlayer({
   const uploadFile: QuizFileUploader | undefined = useMemo(
     () =>
       activeId
-        ? async (file, onUploadProgress) => {
+        ? async (file, questionId, onUploadProgress) => {
             const ticket = (
-              await api<UploadTicket>(`${base}/${activeId}/upload`, {
+              await api<UploadTicket>(`/learning/quiz-attempts/${activeId}/file-upload`, {
                 method: 'POST',
-                body: { fileName: file.name, size: file.size, contentType: file.type || 'application/octet-stream' },
+                body: { questionId, fileName: file.name, size: file.size, contentType: file.type || 'application/octet-stream' },
               })
             ).data;
             await uploadWithProgress(ticket.url, file, onUploadProgress, (s) => t('quiz.fileUploadFailedStatus', { status: s }));
@@ -204,6 +205,7 @@ export function QuizPlayer({
   }
 
   return (
+    <QuizLessonContext.Provider value={lessonId}>
     <section className={styles.root}>
       <p className={styles.meta}>
         {t('quiz.passPercent', { percent: quiz.settings.passPercent })}
@@ -302,6 +304,7 @@ export function QuizPlayer({
         </div>
       )}
     </section>
+    </QuizLessonContext.Provider>
   );
 }
 

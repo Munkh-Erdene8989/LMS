@@ -34,9 +34,8 @@ export interface QuizAttemptRef {
 }
 
 /**
- * STUB (ticket 50/51-ийн оронд): attempt хайх, шалгагчийн эрх. Ticket 50 `find`-ийг (`quiz_attempts`),
- * ticket 51 `canReview`-ийг (нийтийн курс — эзэн багш + админ; private — house teacher + админ) бодитоор
- * хэрэгжүүлж `QUIZ_ATTEMPT_PORT`-ыг солино. Энд `find` үргэлж null (→ 404), `canReview` — курсийн багш/админ.
+ * Attempt хайх, шалгагчийн эрх. Тестэд fake-ээр сольж болохоор port хэлбэртэй.
+ * `canReview`: курсийн эзэн багш (private курсэд house teacher нь эзэн) болон админ — 51-ийн дүрэмтэй адил.
  */
 export interface QuizAttemptPort {
   find(attemptId: string): Promise<QuizAttemptRef | null>;
@@ -45,11 +44,31 @@ export interface QuizAttemptPort {
 export const QUIZ_ATTEMPT_PORT = Symbol('QUIZ_ATTEMPT_PORT');
 
 @Injectable()
-export class StubQuizAttemptPort implements QuizAttemptPort {
+export class PrismaQuizAttemptPort implements QuizAttemptPort {
   constructor(private readonly prisma: PrismaService) {}
 
-  async find(): Promise<QuizAttemptRef | null> {
-    return null;
+  async find(attemptId: string): Promise<QuizAttemptRef | null> {
+    const a = await this.prisma.quizAttempt.findUnique({
+      where: { id: attemptId },
+      select: {
+        id: true,
+        userId: true,
+        lessonId: true,
+        courseId: true,
+        status: true,
+        quizSnapshot: true,
+        lesson: { select: { content: true } },
+      },
+    });
+    if (!a) return null;
+    return {
+      id: a.id,
+      userId: a.userId,
+      lessonId: a.lessonId,
+      courseId: a.courseId,
+      status: a.status,
+      quiz: a.quizSnapshot ?? a.lesson.content,
+    };
   }
 
   async canReview(viewer: LessonViewer, attempt: QuizAttemptRef): Promise<boolean> {

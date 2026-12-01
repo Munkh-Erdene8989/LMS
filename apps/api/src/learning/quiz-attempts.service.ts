@@ -20,6 +20,7 @@ import type { Db } from '../purchases/entitlements';
 import { CertificatesService } from './certificates.service';
 import { LearningErrors as E } from './errors';
 import { bumpProgress, progressView } from './progress';
+import { QuizFilesService } from './quiz-files.service';
 import { QuizGradingService } from './quiz-grading.service';
 import { answersMatchQuiz, asQuizV2, buildOrder, hasAnswer, isValidAnswer } from './quiz';
 
@@ -44,6 +45,7 @@ export class QuizAttemptsService {
     private readonly access: LessonAccessPolicy,
     private readonly certificates: CertificatesService,
     private readonly grading: QuizGradingService,
+    private readonly files: QuizFilesService,
   ) {}
 
   /** Эхлэх, эсвэл байгаа IN_PROGRESS оролдлогыг буцаах. */
@@ -90,6 +92,15 @@ export class QuizAttemptsService {
     const { lesson, access } = await this.openQuiz(viewer, lessonId);
     const limited = rateLimited(access);
     const quiz = asQuizV2(lesson.content);
+
+    // Файл асуултын хариулт: storage-оос эцсийн шалгалт (MIME, хэмжээ, тоо, prefix) — transaction-аас гадна.
+    const pre = await this.prisma.quizAttempt.findFirst({ where: { id: attemptId, userId: viewer.id, lessonId: lesson.id } });
+    if (pre?.status === 'IN_PROGRESS') {
+      for (const a of (pre.answers ?? []) as unknown as QuizAnswerV2[]) {
+        const q = quiz.questions.find((x) => x.id === a.questionId);
+        if (q?.type === 'file' && a.fileKeys?.length) await this.files.validateAnswerFiles(attemptId, q.id, a.fileKeys);
+      }
+    }
 
     const result = await this.prisma.$transaction(async (tx) => {
       await lock(tx, viewer.id, lesson.id);

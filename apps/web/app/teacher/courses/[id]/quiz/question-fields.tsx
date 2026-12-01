@@ -1,6 +1,11 @@
 'use client';
 
+import { useContext, useState } from 'react';
+import type { UploadTicket } from '@lms/shared';
+import { api, errorText } from '@/lib/client-api';
 import { t } from '@/lib/i18n';
+import { uploadFile } from '@/lib/upload';
+import { QuizLessonContext, QuizMediaView } from '../../../../quiz/quiz-media';
 import { Button } from '../../../../ui/button';
 import { newId } from './quiz-model';
 import {
@@ -55,18 +60,54 @@ export function MediaField({ value, onChange }: { value: QuizMedia | null; onCha
           onChange={(e) => onChange({ kind: 'youtube', videoId: parseYoutubeId(e.target.value) ?? '' })}
         />
       )}
-      {value?.kind === 'image' && (
-        <input
-          className="input"
-          name="imageKey"
-          autoComplete="off"
-          placeholder={t('quiz.mediaImagePlaceholder')}
-          aria-label={t('quiz.mediaImage')}
-          value={value.fileKey}
-          onChange={(e) => onChange({ kind: 'image', fileKey: e.target.value.trim() })}
-        />
-      )}
+      {value?.kind === 'image' && <ImageUpload value={value.fileKey} onChange={(fileKey) => onChange({ kind: 'image', fileKey })} />}
     </div>
+  );
+}
+
+/** Зураг upload: signed URL → PUT → confirm (ticket 53). Lesson id-г `QuizLessonContext`-оос авна. */
+function ImageUpload({ value, onChange }: { value: string; onChange: (fileKey: string) => void }) {
+  const lessonId = useContext(QuizLessonContext);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function pick(file: File | undefined) {
+    if (!file || !lessonId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const contentType = file.type || 'application/octet-stream';
+      const ticket = (
+        await api<UploadTicket>(`/teacher/lessons/${lessonId}/quiz-image-upload`, {
+          method: 'POST',
+          body: { contentType, size: file.size },
+        })
+      ).data;
+      await uploadFile(ticket, file, contentType);
+      const done = (
+        await api<{ fileKey: string }>(`/teacher/lessons/${lessonId}/quiz-image-confirm`, {
+          method: 'POST',
+          body: { fileKey: ticket.key },
+        })
+      ).data;
+      onChange(done.fileKey);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <span>
+      <input
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif"
+        aria-label={t('quiz.mediaImage')}
+        disabled={busy || !lessonId}
+        onChange={(e) => void pick(e.target.files?.[0])}
+      />
+      <QuizMediaView media={value ? { kind: 'image', fileKey: value } : null} />
+      {error && <small role="alert">{error}</small>}
+    </span>
   );
 }
 
