@@ -123,7 +123,7 @@ function QuestionCard({ question, number, quiz, flagged, onChange, onDuplicate, 
           ))}
         </select>
         <label className={q.points}>
-          {t('quiz.points')}
+          {t('quiz.pointsLabel')}
           <input
             className="input"
             name={`points-${question.id}`}
