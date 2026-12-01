@@ -4,7 +4,7 @@
  * "Quiz v2" хэсгээс ЯГ авсан. Ticket 49 `quiz.ts`-д бүрэн схемийг оруулахад энэ файлын `QuizMedia`-г
  * тэр рүү нэгтгэнэ (давхардсан export-г устгана).
  */
-export type QuizMedia = { kind: 'image'; fileKey: string } | { kind: 'youtube'; videoId: string };
+export type { QuizMedia } from './quiz';
 
 export const YOUTUBE_VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 
