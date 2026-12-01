@@ -112,6 +112,7 @@ model User {
   earningAdjustments TeacherEarningEntry[] @relation("EarningActor")
   lessonProgress     LessonProgress[]
   quizAttempts       QuizAttempt[]
+  quizGradeEvents    QuizGradeEvent[]
   certificates       Certificate[]
 
   organizationMemberships OrganizationMember[]
@@ -1190,14 +1191,34 @@ model QuizAttempt {
   /// `releaseMode: manual` үед гараар нээх хүртэл null
   releasedAt    DateTime?         @map("released_at")
 
-  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
-  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Restrict)
-  course Course @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  user        User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  lesson      Lesson           @relation(fields: [lessonId], references: [id], onDelete: Restrict)
+  course      Course           @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  gradeEvents QuizGradeEvent[]
 
   @@index([userId, lessonId, createdAt(sort: Desc)])
   @@index([lessonId])
   @@index([courseId])
   @@map("quiz_attempts")
+}
+
+/// Quiz-ийн гараар шалгах / regrade-ийн audit (ticket 51). Append-only: асуулт бүрийн оноо өөрчлөгдөх бүрт нэг мөр.
+model QuizGradeEvent {
+  id         String   @id @default(uuid()) @db.Uuid
+  attemptId  String   @map("attempt_id") @db.Uuid
+  questionId String   @map("question_id")
+  actorId    String   @map("actor_id") @db.Uuid
+  /// Өмнөх оноо; анх удаа шалгаж буй (хараахан оноогүй) бол null
+  fromPoints Int?     @map("from_points")
+  toPoints   Int      @map("to_points")
+  comment    String?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  attempt QuizAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  actor   User        @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([attemptId, createdAt])
+  @@map("quiz_grade_events")
 }
 
 /// Даалгаврын илгээлт (ticket 13). Илгээлт бүр тусдаа мөр (дахин илгээхэд шинэ мөр, хуучин нь түүх);

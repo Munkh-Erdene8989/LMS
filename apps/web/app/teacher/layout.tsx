@@ -5,12 +5,12 @@ import { usePathname } from 'next/navigation';
 import { hasRole, useViewer } from '@/lib/viewer';
 import { t } from '@/lib/i18n';
 import { DashboardShell, type DashboardNavGroup } from '../ui/dashboard-shell';
-import { UnreviewedProvider, useUnreviewed } from './pending';
+import { QuizPendingProvider, UnreviewedProvider, useQuizPending, useUnreviewed } from './pending';
 import s from './teacher.module.css';
 
 const APPLY = '/teacher/apply';
 
-function navGroups(unreviewed: number | null): DashboardNavGroup[] {
+function navGroups(unreviewed: number | null, quizPending: number | null): DashboardNavGroup[] {
   return [
     { items: [{ href: '/teacher', label: 'teacherUi.navOverview', exact: true }] },
     {
@@ -18,6 +18,7 @@ function navGroups(unreviewed: number | null): DashboardNavGroup[] {
       items: [
         { href: '/teacher/courses', label: 'course.myCourses' },
         { href: '/teacher/assignments', label: 'assignment.inboxTitle', badge: unreviewed ?? undefined },
+        { href: '/teacher/quiz-reviews', label: 'quizReview.navLabel', badge: quizPending ?? undefined },
         { href: '/teacher/live', label: 'live.calendarTitle' },
         { href: '/teacher/community', label: 'community.membersTitle' },
       ],
@@ -46,15 +47,18 @@ export default function TeacherLayout({ children }: { children: ReactNode }) {
 
   return (
     <UnreviewedProvider enabled={isTeacher} refreshKey={pathname}>
-      <TeacherShell pathname={pathname}>{children}</TeacherShell>
+      <QuizPendingProvider enabled={isTeacher} refreshKey={pathname}>
+        <TeacherShell pathname={pathname}>{children}</TeacherShell>
+      </QuizPendingProvider>
     </UnreviewedProvider>
   );
 }
 
 function TeacherShell({ pathname, children }: { pathname: string; children: ReactNode }) {
   const unreviewed = useUnreviewed();
+  const quizPending = useQuizPending();
   return (
-    <DashboardShell title={t('teacherUi.navLabel')} navLabel={t('teacherUi.navLabel')} groups={navGroups(unreviewed)} pathname={pathname}>
+    <DashboardShell title={t('teacherUi.navLabel')} navLabel={t('teacherUi.navLabel')} groups={navGroups(unreviewed, quizPending)} pathname={pathname}>
       {children}
     </DashboardShell>
   );

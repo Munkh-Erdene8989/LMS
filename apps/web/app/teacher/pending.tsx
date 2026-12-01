@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import type { AssignmentInboxPage } from '@lms/shared';
+import type { AssignmentInboxPage, QuizReviewQueue } from '@lms/shared';
 import { api } from '@/lib/client-api';
 
 /** Шалгаагүй даалгаврын тоо; `null` — ачаалж байна эсвэл алдаа (badge харуулахгүй). */
@@ -30,4 +30,28 @@ export function UnreviewedProvider({ enabled, refreshKey, children }: { enabled:
 
 export function useUnreviewed(): number | null {
   return useContext(UnreviewedContext);
+}
+
+/** Шалгах quiz хариултын тоо (ticket 51) — цэсний badge. */
+const QuizPendingContext = createContext<number | null>(null);
+
+export function QuizPendingProvider({ enabled, refreshKey, children }: { enabled: boolean; refreshKey: string; children: ReactNode }) {
+  const [count, setCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!enabled) return;
+    let alive = true;
+    api<QuizReviewQueue>('/teacher/quiz-reviews?limit=1')
+      .then((r) => alive && setCount(r.data.pendingCount))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [enabled, refreshKey]);
+
+  return <QuizPendingContext.Provider value={count}>{children}</QuizPendingContext.Provider>;
+}
+
+export function useQuizPending(): number | null {
+  return useContext(QuizPendingContext);
 }

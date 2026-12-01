@@ -4,7 +4,7 @@
 
 **Blocked by:** — (49, 50-тай зэрэг. SPEC-ийн attempt талбар/төлвийг мөрдөнө.)
 
-**Status:** todo
+**Status:** done (feat/51-quiz-manual-grading, 50 дээр суурилсан). quiz-grading.spec 14 тест ногоон.
 
 ## Хийх
 - [ ] Prisma `QuizGradeEvent` (`quiz_grade_events`): attemptId, questionId, actorId, fromPoints, toPoints, comment, createdAt. Migration `2026120151xxxx_quiz_grade_events`.

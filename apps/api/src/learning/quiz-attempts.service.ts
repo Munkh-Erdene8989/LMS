@@ -20,6 +20,7 @@ import type { Db } from '../purchases/entitlements';
 import { CertificatesService } from './certificates.service';
 import { LearningErrors as E } from './errors';
 import { bumpProgress, progressView } from './progress';
+import { QuizGradingService } from './quiz-grading.service';
 import { answersMatchQuiz, asQuizV2, buildOrder, hasAnswer, isValidAnswer } from './quiz';
 
 const ATTEMPTS_SHOWN = 20;
@@ -42,6 +43,7 @@ export class QuizAttemptsService {
     private readonly prisma: PrismaService,
     private readonly access: LessonAccessPolicy,
     private readonly certificates: CertificatesService,
+    private readonly grading: QuizGradingService,
   ) {}
 
   /** Эхлэх, эсвэл байгаа IN_PROGRESS оролдлогыг буцаах. */
@@ -142,9 +144,12 @@ export class QuizAttemptsService {
         progress: progressView(progress),
         quiz: await this.state(tx, viewer.id, lesson, progress, limited),
         passed,
+        pending: !graded,
+        attemptId: attempt.id,
       };
     });
     // Тэнцсэн GRADED оролдлого lesson-ыг дуусгаж / хамгийн өндөр оноог өсгөж болно → дундаж өөрчлөгдөнө.
+    if (result.pending) await this.grading.notifyReviewRequested(result.attemptId);
     if (result.passed) await this.certificates.issueIfEligible(viewer.id, lesson.courseId);
     return { attempt: result.attempt, progress: result.progress, quiz: result.quiz };
   }

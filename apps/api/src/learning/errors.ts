@@ -39,6 +39,10 @@ export const LearningErrors = {
     new ApiError(HttpStatus.CONFLICT, 'SUBMISSION_CONFLICT', 'Өөр илгээлт зэрэг хийгдлээ. Хуудсаа шинэчлээд дахин оролдоно уу.'),
   submissionNotFound: () => new ApiError(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'Илгээлт олдсонгүй.'),
   invalidScore: (max: number) => new ApiError(HttpStatus.BAD_REQUEST, 'INVALID_SCORE', `Оноо 0–${max} хооронд байна.`),
+
+  // ---- quiz гараар шалгах (ticket 51) ----
+  invalidGrade: (reason: string) => new ApiError(HttpStatus.BAD_REQUEST, 'INVALID_GRADE', reason),
+  notGraded: () => new ApiError(HttpStatus.CONFLICT, 'ATTEMPT_NOT_GRADED', 'Бүх хариулт шалгагдсаны дараа оноог гаргана.'),
 };
 
 export const CertificateErrors = {
