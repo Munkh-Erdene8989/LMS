@@ -11,6 +11,8 @@ import { QuizFilesController } from './quiz-files.controller';
 import { QUIZ_ATTEMPT_PORT, QuizFilesService, StubQuizAttemptPort } from './quiz-files.service';
 import { QuizGradingController } from './quiz-grading.controller';
 import { QuizGradingService } from './quiz-grading.service';
+import { QuizSummaryController } from './quiz-summary.controller';
+import { QuizSummaryService } from './quiz-summary.service';
 
 /** Суралцах үйл явц: явц, quiz (ticket 12), даалгавар (13), сертификат (15). */
 @Module({
@@ -23,6 +25,7 @@ import { QuizGradingService } from './quiz-grading.service';
     PublicCertificatesController,
     QuizGradingController,
     QuizFilesController,
+    QuizSummaryController,
   ],
   providers: [
     LearningService,
@@ -31,6 +34,7 @@ import { QuizGradingService } from './quiz-grading.service';
     QuizAttemptsService,
     QuizGradingService,
     QuizFilesService,
+    QuizSummaryService,
     // STUB: integration-д бодит attempt port-оор солино.
     { provide: QUIZ_ATTEMPT_PORT, useClass: StubQuizAttemptPort },
   ],

@@ -482,3 +482,57 @@
   color: var(--muted);
   font-size: var(--fs-small);
 }
+
+/* --- Quiz хариултын хураангуй (ticket 56) --- */
+.responsesTab {
+  margin-top: 16px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.responsesTab > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.responses {
+  display: grid;
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.responseStats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.responseStats dt {
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.responseStats dd {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.responseCard {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+}
+
+.responseCard h4,
+.responseCard h5,
+.responseCard p {
+  margin: 0;
+}
+
+.responseBars {
+  max-width: 480px;
+}

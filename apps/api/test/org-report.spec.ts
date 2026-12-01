@@ -68,10 +68,36 @@ async function person(email: string, name: string | null) {
 const join = (organizationId: string, userId: string, removed = false) =>
   t.prisma.organizationMember.create({ data: { organizationId, userId, removedAt: removed ? new Date() : null } });
 
-const done = (userId: string, courseId: string, lessonId: string, extra: { score?: number; at?: Date } = {}) =>
-  t.prisma.lessonProgress.create({
+/** Quiz v2 (ticket 56): оноо `QuizAttempt`-аас (ticket 50-ын `status`/`maxPoints`) — Prisma төрөл орох хүртэл cast. */
+const attempt = (
+  userId: string,
+  courseId: string,
+  lessonId: string,
+  o: { score?: number; status?: 'GRADED' | 'PENDING_REVIEW'; maxPoints?: number } = {},
+) =>
+  (t.prisma.quizAttempt as unknown as { create(a: unknown): Promise<unknown> }).create({
+    data: {
+      userId,
+      courseId,
+      lessonId,
+      answers: [],
+      correctCount: 0,
+      questionCount: 1,
+      scorePercent: o.score ?? 0,
+      passPercent: 60,
+      passed: (o.score ?? 0) >= 60,
+      status: o.status ?? 'GRADED',
+      maxPoints: o.maxPoints ?? 10,
+      earnedPoints: 0,
+    },
+  });
+
+const done = async (userId: string, courseId: string, lessonId: string, extra: { score?: number; at?: Date } = {}) => {
+  if (extra.score !== undefined) await attempt(userId, courseId, lessonId, { score: extra.score });
+  return t.prisma.lessonProgress.create({
     data: { userId, courseId, lessonId, completedAt: new Date(), bestScorePercent: extra.score ?? null, lastViewedAt: extra.at ?? new Date() },
   });
+};
 
 const getReport = async (a: Agent, orgId: string, qs = '') => (await a.get(`/admin/organizations/${orgId}/report${qs}`).expect(200)).body as OrgReport;
 
@@ -207,9 +233,9 @@ describe('Байгууллагын явцын тайлан (story 90)', () => {
     expect(decodeURIComponent(disp.split("filename*=UTF-8''")[1]!)).toMatch(/^Монгол Ложистик-\d{4}-\d{2}-\d{2}\.csv$/);
 
     const lines = text.slice(1).split('\r\n');
-    expect(lines[0]).toBe('Нэр,Утас / имэйл,Курс,Явц (%),Quiz-ийн дундаж (%),Сертификатын код,Сертификат олгосон огноо,Сүүлд идэвхтэй,Гишүүнчлэл');
+    expect(lines[0]).toBe('Нэр,Утас / имэйл,Курс,Явц (%),Quiz-ийн дундаж (%),pending_reviews,Сертификатын код,Сертификат олгосон огноо,Сүүлд идэвхтэй,Гишүүнчлэл');
     // формул `'`-оор саармагжиж, хашилт давхарлагдаж, таслалтай талбар хашилтад орно
-    expect(lines[1]).toMatch(/^"'=HYPERLINK\(""http:\/\/evil""\)",csv@example\.mn,"Курс, ""хашилттай""",50,0,,,\d{4}-\d{2}-\d{2},Идэвхтэй$/);
+    expect(lines[1]).toMatch(/^"'=HYPERLINK\(""http:\/\/evil""\)",csv@example\.mn,"Курс, ""хашилттай""",50,0,0,,,\d{4}-\d{2}-\d{2},Идэвхтэй$/);
     expect(text).not.toMatch(/(^|,)=HYPERLINK/m);
 
     const all = (await csv(a.agent, o.id, '?includeRemoved=true')).text;
@@ -220,5 +246,26 @@ describe('Байгууллагын явцын тайлан (story 90)', () => {
     const audits = await t.prisma.auditLog.findMany({ where: { action: 'organization.report.export', targetId: o.id } });
     expect(audits).toHaveLength(2);
     expect(audits[0]!.actorId).toBe(a.id);
+  });
+
+  it('quiz v2: зөвхөн GRADED оноо; pending тоологдоно, max=0 quiz дунджид орохгүй, CSV-д pending_reviews', async () => {
+    const a = await admin();
+    const c = await course(['QUIZ', 'QUIZ', 'QUIZ', 'QUIZ']);
+    const o = await org([c.id]);
+    const u = await person('v2@example.mn', 'Шинэ');
+    await join(o.id, u);
+    const [q1, q2, q3, q4] = c.lessons as [string, string, string, string];
+    await attempt(u, c.id, q1, { score: 40 });
+    await attempt(u, c.id, q1, { score: 90 }); // best GRADED = 90
+    await attempt(u, c.id, q1, { score: 100, status: 'PENDING_REVIEW' }); // pending: оноо тооцогдохгүй
+    await attempt(u, c.id, q2, { score: 60 });
+    await attempt(u, c.id, q3, { score: 0, maxPoints: 0 }); // оноогүй quiz — дунджид орохгүй
+    await attempt(u, c.id, q4, { score: 50, status: 'PENDING_REVIEW' }); // GRADED-гүй — дунджид орохгүй, pending
+
+    const { rows } = await getReport(a.agent, o.id);
+    expect(rows[0]).toMatchObject({ quizAveragePercent: 75, pendingReviews: 2 }); // (90 + 60) / 2
+    const lines = (await csv(a.agent, o.id)).text.slice(1).split('\r\n');
+    expect(lines[0]).toContain(',pending_reviews,');
+    expect(lines[1]).toMatch(/,0,75,2,/);
   });
 });

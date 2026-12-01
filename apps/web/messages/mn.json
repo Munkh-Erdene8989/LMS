@@ -831,6 +831,7 @@
     "reqOrgAccess": "Байгууллагын эрхээр үзэж байгаа",
     "reqLessons": "Бүх хичээлийг дуусгасан ({completed}/{total})",
     "reqQuiz": "Тестийн дундаж оноо {min}%-иас багагүй (одоо {percent}%)",
+    "reqQuizPending": "Багш {count} тестийн хариултыг шалгаж байна — шалгагдсаны дараа сертификат олгогдоно",
     "reqQuizNone": "Тестийн дундаж оноо {min}%-иас багагүй (тест хараахан өгөөгүй)",
     "reqName": "Профайлдаа нэрээ оруулсан",
     "setName": "Нэр оруулах",
@@ -1241,6 +1242,22 @@
     "coursePage": "Курсийн мэдээлэл",
     "purchaseResult": "Худалдан авалтын үр дүн"
   },
+  "quizSummary": {
+    "tab": "Хариултууд",
+    "title": "Quiz-ийн хариултын хураангуй",
+    "loading": "Ачаалж байна…",
+    "loadFailed": "Хураангуйг ачаалж чадсангүй.",
+    "empty": "Одоогоор илгээсэн хариулт алга.",
+    "submitted": "Илгээсэн",
+    "average": "Дундаж оноо",
+    "median": "Медиан оноо",
+    "pendingTotal": "Шалгахыг хүлээж буй",
+    "untitled": "(гарчиггүй асуулт)",
+    "responses": "{count} хариулт",
+    "correct": "{percent}% зөв",
+    "pending": "{count} шалгагдаагүй",
+    "noAnswers": "Хариулт алга."
+  },
   "teacherUi": {
     "navLabel": "Багшийн самбар",
     "navProfile": "Профайл ба данс",
@@ -1501,6 +1518,7 @@
     "colCourse": "Курс",
     "colProgress": "Явц",
     "colQuiz": "Quiz-ийн дундаж",
+    "pendingSuffix": "(+{count} хүлээгдэж буй)",
     "colCertificate": "Сертификат",
     "colLastActive": "Сүүлд идэвхтэй",
     "progressOf": "{done}/{total} хичээл",

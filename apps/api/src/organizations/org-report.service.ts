@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { OrgReport, OrgReportRow } from '@lms/shared';
 import { AuditService } from '../admin/audit.service';
 import { t } from '../i18n';
+import { EMPTY_QUIZ_STAT, loadQuizStats, quizAverage, statKey } from '../learning/quiz-stats';
 import { toCsv } from '../payouts/csv';
 import { PrismaService } from '../prisma/prisma.service';
 import { OrgErrors } from './organizations.errors';
@@ -18,8 +19,8 @@ const ymd = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : '');
 /**
  * Байгууллагын явцын тайлан (ticket 48, story 90): мөр = гишүүн × олгосон курс.
  * Дүрмүүд "Миний сургалт"-тай ижил: lesson = шалгагдсан (APPROVED) ба архивлаагүй; явц = floor(дууссан × 100 / нийт);
- * quiz-ийн дундаж = quiz бүрийн хамгийн өндөр оноо, floor (сертификатын дүрэм). Хэдэн ч гишүүн/курс байсан
- * 5 бүлэглэсэн query (member, grant, lesson, progress, certificate) — N+1 үгүй.
+ * quiz-ийн дундаж = quiz бүрийн хамгийн өндөр `GRADED` оноо, floor, max = 0 quiz орохгүй (ticket 56); `pendingReviews` =
+ * гараар шалгах хүлээгдэж буй оролдлогын тоо. Хэдэн ч гишүүн/курс байсан бүлэглэсэн query — N+1 үгүй.
  */
 @Injectable()
 export class OrgReportService {
@@ -61,13 +62,18 @@ export class OrgReportService {
       select: { id: true, courseId: true, type: true },
     });
     const lessonIds = lessons.map((l) => l.id);
-    const [progress, certificates] = await Promise.all([
+    const [progress, quizStats, certificates] = await Promise.all([
       lessonIds.length
         ? this.prisma.lessonProgress.findMany({
             where: { userId: { in: userIds }, lessonId: { in: lessonIds } },
-            select: { userId: true, lessonId: true, completedAt: true, bestScorePercent: true, lastViewedAt: true },
+            select: { userId: true, lessonId: true, completedAt: true, lastViewedAt: true },
           })
         : [],
+      loadQuizStats(
+        this.prisma,
+        userIds,
+        lessons.filter((l) => l.type === 'QUIZ').map((l) => l.id),
+      ),
       this.prisma.certificate.findMany({
         where: { userId: { in: userIds }, courseId: { in: courseIds } },
         select: { userId: true, courseId: true, code: true, issuedAt: true },
@@ -91,7 +97,7 @@ export class OrgReportService {
         const cl = lessonsByCourse.get(g.courseId) ?? [];
         const done = cl.filter((l) => mine?.get(l.id)?.completedAt).length;
         const quizzes = cl.filter((l) => l.type === 'QUIZ');
-        const quizSum = quizzes.reduce((s, l) => s + (mine?.get(l.id)?.bestScorePercent ?? 0), 0);
+        const stats = quizzes.map((l) => quizStats.get(statKey(m.userId, l.id)) ?? EMPTY_QUIZ_STAT);
         let last: Date | null = null;
         for (const l of cl) {
           const at = mine?.get(l.id)?.lastViewedAt;
@@ -110,7 +116,8 @@ export class OrgReportService {
           progressPercent: cl.length === 0 ? 0 : Math.floor((done * 100) / cl.length),
           completedLessonCount: done,
           lessonCount: cl.length,
-          quizAveragePercent: quizzes.length ? Math.floor(quizSum / quizzes.length) : null,
+          quizAveragePercent: quizAverage(stats),
+          pendingReviews: stats.reduce((n, x) => n + x.pendingAttempts, 0),
           certificateCode: cert?.code ?? null,
           certificateIssuedAt: cert?.issuedAt.toISOString() ?? null,
           lastActivityAt: last?.toISOString() ?? null,
@@ -138,6 +145,7 @@ export class OrgReportService {
       t('orgReport.colCourse'),
       t('orgReport.colProgress'),
       t('orgReport.colQuiz'),
+      t('orgReport.colPendingReviews'),
       t('orgReport.colCertCode'),
       t('orgReport.colCertDate'),
       t('orgReport.colLastActive'),
@@ -151,6 +159,7 @@ export class OrgReportService {
         r.courseTitle,
         r.progressPercent,
         r.quizAveragePercent ?? '',
+        r.pendingReviews,
         r.certificateCode ?? '',
         ymd(r.certificateIssuedAt ? new Date(r.certificateIssuedAt) : null),
         ymd(r.lastActivityAt ? new Date(r.lastActivityAt) : null),

@@ -42,6 +42,8 @@ export interface CertificateEligibility {
   quizCount: number;
   /** floor(дундаж); quiz-гүй бол null */
   quizAveragePercent: number | null;
+  /** Quiz v2 (ticket 56): `GRADED` оролдлогогүй, гэхдээ гараар шалгах хүлээгдэж буй quiz-ийн тоо — сертификат хүлээгдэнэ */
+  pendingQuizCount: number;
   minQuizAveragePercent: number;
   /** Profile-д нэр оруулаагүй — сертификат дээр нэр заавал */
   nameMissing: boolean;

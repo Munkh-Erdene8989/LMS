@@ -41,6 +41,7 @@ import { PromptDialog } from '../../prompt-dialog';
 import s from '../../teacher.module.css';
 import { useUnsavedWarning } from '../../use-unsaved';
 import { QuizEditor, quizInputFrom } from './quiz-editor';
+import { QuizResponses } from './quiz-responses';
 
 const MB = 1024 * 1024;
 
@@ -571,6 +572,7 @@ function LessonEditor({
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [quiz, setQuiz] = useState(() => quizInputFrom(lesson.content));
+  const [responsesOpen, setResponsesOpen] = useState(false);
   const assignment = lesson.content.type === 'ASSIGNMENT' ? lesson.content : null;
   const instructionsInitial = assignment?.instructions ?? '';
   const maxScoreInitial = assignment?.maxScore ? String(assignment.maxScore) : '';
@@ -855,6 +857,12 @@ function LessonEditor({
           {dirty && <small className={s.dirty}>{t('teacherUi.unsaved')}</small>}
         </div>
       </fieldset>
+      {lesson.type === 'QUIZ' && (
+        <details className={s.responsesTab} onToggle={(e) => setResponsesOpen(e.currentTarget.open)}>
+          <summary>{t('quizSummary.tab')}</summary>
+          {responsesOpen && <QuizResponses lessonId={lesson.id} />}
+        </details>
+      )}
     </form>
   );
 }

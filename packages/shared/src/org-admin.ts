@@ -85,6 +85,8 @@ export interface OrgReportRow {
   lessonCount: number;
   /** Quiz-уудын хамгийн өндөр онооны дундаж (floor); quiz-гүй курст null */
   quizAveragePercent: number | null;
+  /** Гараар шалгах хүлээгдэж буй (`PENDING_REVIEW`) quiz оролдлогын тоо (ticket 56) */
+  pendingReviews: number;
   certificateCode: string | null;
   certificateIssuedAt: string | null;
   lastActivityAt: string | null;
