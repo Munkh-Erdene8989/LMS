@@ -1,0 +1,212 @@
+.root,
+.stack {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.toolbar,
+.sectionTitleRow,
+.cardFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hint {
+  color: var(--text-muted, inherit);
+  opacity: 0.75;
+  margin: 0;
+}
+
+.startSelf {
+  justify-self: start;
+}
+
+.narrow {
+  max-width: 220px;
+}
+
+.narrowWide {
+  max-width: 360px;
+}
+
+.grid2,
+.grid3 {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 10px;
+}
+
+.panel,
+.card {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+}
+
+.card.flagged {
+  border-color: var(--warning, #c98a00);
+}
+
+.section {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px dashed var(--border);
+  border-radius: var(--r-sm);
+}
+
+.sectionHead {
+  display: grid;
+  gap: 8px;
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cardHead select {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.points {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.points input {
+  width: 72px;
+}
+
+.handle {
+  cursor: grab;
+  user-select: none;
+  padding: 4px 6px;
+  line-height: 1;
+  letter-spacing: -2px;
+}
+
+.optionBlock {
+  display: grid;
+  gap: 4px;
+}
+
+.optionRow,
+.mediaRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.optionRow input.input,
+.mediaRow input.input {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.mediaRow select {
+  width: auto;
+}
+
+.feedback summary {
+  cursor: pointer;
+}
+
+.feedback {
+  display: grid;
+  gap: 8px;
+}
+
+.problems {
+  padding: 10px 12px;
+  border: 1px solid var(--warning, #c98a00);
+  border-radius: var(--r-sm);
+}
+
+.problems ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.gridScroll {
+  overflow-x: auto;
+}
+
+.gridTable {
+  border-collapse: collapse;
+}
+
+.gridTable th,
+.gridTable td {
+  padding: 4px 10px;
+  text-align: center;
+}
+
+.gridTable tbody th {
+  text-align: left;
+}
+
+.previewSection {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+}
+
+.previewQuestion {
+  display: grid;
+  gap: 6px;
+}
+
+.previewVideo {
+  width: 100%;
+  max-width: 480px;
+  aspect-ratio: 16 / 9;
+  border: 0;
+}
+
+.scaleCell {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+}
