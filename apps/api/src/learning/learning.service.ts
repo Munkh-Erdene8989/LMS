@@ -1,8 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { LessonProgress, Prisma } from '@lms/db';
 import {
-  QUIZ_ATTEMPTS_PER_DAY,
-  quizNextAttemptAt,
   VIDEO_COMPLETE_PERCENT,
   type LessonAccessReason,
   type CourseProgressSummary,
@@ -11,14 +9,9 @@ import {
   type MyCourseCard,
   type MyCourseDetail,
   type MyCourseLesson,
-  type QuizAnswerInput,
-  type QuizAttemptResult,
-  type QuizAttemptView,
-  type QuizState,
 } from '@lms/shared';
 import { STORAGE, type StorageAdapter } from '../adapters/storage';
 import { LessonAccessPolicy, type LessonViewer, type OpenedLesson } from '../catalog/lesson-access';
-import type { StoredQuiz } from '../catalog/lesson-types';
 import { teacherRef, teacherSelect } from '../catalog/public-catalog.service';
 import { orgCourseGrants } from '../organizations/org-access';
 import { PrismaService } from '../prisma/prisma.service';
@@ -27,14 +20,13 @@ import { CertificatesService } from './certificates.service';
 import { LearningErrors as E } from './errors';
 import { AssignmentsService } from './assignments.service';
 import { bumpProgress, progressView, type ProgressPatch } from './progress';
-import { scoreQuiz } from './quiz';
+import { QuizAttemptsService, rateLimited } from './quiz-attempts.service';
 
 /**
  * "Дууслаа" товчоор дуусгах төрлүүд. VIDEO — үзсэн хувиар, QUIZ — тэнцэхэд, ASSIGNMENT — анх илгээхэд
  * автоматаар (`AssignmentsService.submit`).
  */
 const MANUAL_COMPLETION = new Set(['TEXT', 'PDF']);
-const ATTEMPTS_SHOWN = 20;
 
 const courseInclude = {
   teacher: { select: teacherSelect },
@@ -62,6 +54,7 @@ export class LearningService {
     private readonly certificates: CertificatesService,
     @Inject(STORAGE) private readonly storage: StorageAdapter,
     private readonly assignments: AssignmentsService,
+    private readonly quizAttempts: QuizAttemptsService,
   ) {}
 
   // ---- "Миний сургалт" -------------------------------------------------------
@@ -176,7 +169,7 @@ export class LearningService {
     });
     return {
       progress: row ? progressView(row) : emptyProgress(lessonId),
-      quiz: lesson.type === 'QUIZ' ? await this.quizState(this.prisma, viewer.id, lesson, row, rateLimited(access)) : null,
+      quiz: lesson.type === 'QUIZ' ? await this.quizAttempts.state(this.prisma, viewer.id, lesson, row, rateLimited(access)) : null,
       assignment: lesson.type === 'ASSIGNMENT' ? await this.assignments.state(viewer.id, lesson, access) : null,
     };
   }
@@ -206,56 +199,6 @@ export class LearningService {
     return progressView(row);
   }
 
-  // ---- quiz -------------------------------------------------------------------
-
-  /**
-   * Оролдлого бүр хадгалагдана; хамгийн өндөр оноо явцад; тэнцвэл lesson дууссан. Зөв хариулт буцаахгүй.
-   * Хурдны хязгаар (суралцагчид): `QUIZ_ATTEMPT_COOLDOWN_SECONDS` ба 24 цагт `QUIZ_ATTEMPTS_PER_DAY` — хэтэрвэл 429
-   * `QUIZ_RATE_LIMITED`. Хэрэглэгч × lesson-ы advisory lock-оор шалгах + бичих нь атомар (зэрэг хүсэлтээр давахгүй).
-   */
-  async submitQuiz(viewer: LessonViewer, lessonId: string, answers: QuizAnswerInput[]): Promise<QuizAttemptResult> {
-    const { lesson, access } = await this.access.open(lessonId, viewer);
-    if (lesson.type !== 'QUIZ') throw E.notAQuiz();
-    const quiz = lesson.content as unknown as StoredQuiz;
-    const score = scoreQuiz(quiz, answers);
-    const limited = rateLimited(access);
-
-    const result = await this.prisma.$transaction(async (tx) => {
-      if (limited) {
-        const lockKey = `quiz:${viewer.id}:${lesson.id}`;
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
-        const next = quizNextAttemptAt(await recentAttemptTimes(tx, viewer.id, lesson.id));
-        if (next) throw E.quizRateLimited(next);
-      }
-      const attempt = await tx.quizAttempt.create({
-        data: {
-          userId: viewer.id,
-          lessonId: lesson.id,
-          courseId: lesson.courseId,
-          answers: score.answers as unknown as Prisma.InputJsonValue,
-          correctCount: score.correctCount,
-          questionCount: score.questionCount,
-          scorePercent: score.scorePercent,
-          passPercent: quiz.passPercent,
-          passed: score.passed,
-        },
-      });
-      const progress = await bumpProgress(tx, viewer.id, lesson, {
-        bestScorePercent: score.scorePercent,
-        complete: score.passed,
-      });
-      return {
-        attempt: attemptView(attempt),
-        progress: progressView(progress),
-        quiz: await this.quizState(tx, viewer.id, lesson, progress, limited),
-      };
-    });
-    // Тэнцсэн оролдлого lesson-ыг дуусгаж / хамгийн өндөр оноог өсгөж болно → дундаж өөрчлөгдөнө.
-    // Тэнцээгүй оролдлого (оноо < тэнцэх оноо) lesson-ыг дуусгахгүй тул нөхцөлд нөлөөлөхгүй.
-    if (score.passed) await this.certificates.issueIfEligible(viewer.id, lesson.courseId);
-    return result;
-  }
-
   // ---- дотоод ----------------------------------------------------------------
 
   /** Lesson дууссан → курсийн сертификатын нөхцөл хангагдвал автоматаар олгоно (ticket 15). */
@@ -273,45 +216,6 @@ export class LearningService {
     };
   }
 
-  private async quizState(
-    db: Db,
-    userId: string,
-    lesson: OpenedLesson,
-    row: LessonProgress | null,
-    limited: boolean,
-  ): Promise<QuizState> {
-    const quiz = lesson.content as unknown as StoredQuiz;
-    const attempts = await db.quizAttempt.findMany({
-      where: { userId, lessonId: lesson.id },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      take: ATTEMPTS_SHOWN,
-    });
-    const best = row?.bestScorePercent ?? null;
-    return {
-      passPercent: quiz.passPercent,
-      questionCount: quiz.questions.length,
-      bestScorePercent: best,
-      passed: best !== null && best >= quiz.passPercent,
-      attempts: attempts.map(attemptView),
-      // `ATTEMPTS_SHOWN` ≥ `QUIZ_ATTEMPTS_PER_DAY` тул эдгээр мөр хязгаарыг тооцоход хангалттай.
-      nextAttemptAt: limited ? (quizNextAttemptAt(attempts.map((a) => a.createdAt))?.toISOString() ?? null) : null,
-    };
-  }
-}
-
-/** Багш (өөрийн quiz-ийг шалгах), админд хурдны хязгаар үгүй — зөв хариултыг аль хэдийн мэднэ. */
-function rateLimited(access: LessonAccessReason): boolean {
-  return access === 'OWNED' || access === 'ORG' || access === 'PREVIEW';
-}
-
-async function recentAttemptTimes(db: Db, userId: string, lessonId: string): Promise<Date[]> {
-  const rows = await db.quizAttempt.findMany({
-    where: { userId, lessonId },
-    orderBy: { createdAt: 'desc' },
-    take: QUIZ_ATTEMPTS_PER_DAY,
-    select: { createdAt: true },
-  });
-  return rows.map((r) => r.createdAt);
 }
 
 interface LearnerAccess {
@@ -368,22 +272,4 @@ function summarize(c: CourseRow, o: OwnedCourse, progress: Map<string, LessonPro
 
 function emptyProgress(lessonId: string): LessonProgressView {
   return { lessonId, completed: false, completedAt: null, watchedPercent: 0, bestScorePercent: null, lastViewedAt: null };
-}
-
-function attemptView(a: {
-  id: string;
-  correctCount: number;
-  questionCount: number;
-  scorePercent: number;
-  passed: boolean;
-  createdAt: Date;
-}): QuizAttemptView {
-  return {
-    id: a.id,
-    correctCount: a.correctCount,
-    questionCount: a.questionCount,
-    scorePercent: a.scorePercent,
-    passed: a.passed,
-    createdAt: a.createdAt.toISOString(),
-  };
 }

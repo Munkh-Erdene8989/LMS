@@ -129,7 +129,7 @@ const buyCourse = (a: Agent, courseId: string, expected: number) =>
 async function finish(a: Agent, lesson: { id: string; type: LessonType }, answers = ALL_CORRECT) {
   if (lesson.type === 'VIDEO') await a.post(`/learning/lessons/${lesson.id}/progress`).send({ watchedPercent: 100 }).expect(200);
   else if (lesson.type === 'QUIZ') {
-    await t.prisma.$executeRaw`UPDATE quiz_attempts SET created_at = created_at - interval '25 hours'`;
+    await t.prisma.$executeRaw`UPDATE quiz_attempts SET created_at = created_at - interval '25 hours', submitted_at = submitted_at - interval '25 hours'`;
     await a.post(`/learning/lessons/${lesson.id}/quiz-attempts`).send({ answers }).expect(201);
   }
   else await a.post(`/learning/lessons/${lesson.id}/complete`).expect(200);

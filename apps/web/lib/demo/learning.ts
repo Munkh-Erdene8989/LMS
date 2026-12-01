@@ -162,6 +162,9 @@ function lessonState(id: string): LessonLearningState | undefined {
             bestScorePercent: null,
             passed: false,
             attempts: [],
+            maxAttempts: null,
+            submittedCount: 0,
+            inProgress: null,
             nextAttemptAt: null,
           }
         : null,

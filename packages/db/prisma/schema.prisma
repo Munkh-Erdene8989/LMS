@@ -1149,21 +1149,46 @@ model LessonProgress {
   @@map("lesson_progress")
 }
 
-/// Quiz-ийн оролдлого бүр (append-only). Хариулт + тухайн үеийн оноо хадгалагдана.
+/// Quiz-ийн оролдлого. Төлөв: IN_PROGRESS → PENDING_REVIEW | GRADED (ticket 50). Хуучин мөрүүд GRADED.
+/// Learner × lesson бүрт IN_PROGRESS ≤ 1 (partial unique index, migration-д).
+enum QuizAttemptStatus {
+  IN_PROGRESS
+  PENDING_REVIEW
+  GRADED
+}
+
+/// Quiz-ийн оролдлого бүр. Хариулт (autosave) + илгээхэд quiz-ийн хуулбар, асуулт бүрийн үр дүн хадгалагдана.
 model QuizAttempt {
-  id            String   @id @default(uuid()) @db.Uuid
-  userId        String   @map("user_id") @db.Uuid
-  lessonId      String   @map("lesson_id") @db.Uuid
-  courseId      String   @map("course_id") @db.Uuid
-  /// [{ questionId, optionIds }]
-  answers       Json
-  correctCount  Int      @map("correct_count")
-  questionCount Int      @map("question_count")
-  scorePercent  Int      @map("score_percent")
-  /// Тухайн үеийн тэнцэх оноо
-  passPercent   Int      @map("pass_percent")
-  passed        Boolean
-  createdAt     DateTime @default(now()) @map("created_at")
+  id            String            @id @default(uuid()) @db.Uuid
+  userId        String            @map("user_id") @db.Uuid
+  lessonId      String            @map("lesson_id") @db.Uuid
+  courseId      String            @map("course_id") @db.Uuid
+  status        QuizAttemptStatus @default(IN_PROGRESS)
+  /// [QuizAnswerV2] (хуучин: { questionId, optionIds })
+  answers       Json              @default("[]")
+  /// Эхлэх үед холисон дараалал { questionIds, optionIds } (холихгүй бол null)
+  order         Json?
+  /// Илгээх үеийн StoredQuizV2 хуулбар (IN_PROGRESS үед null)
+  quizSnapshot  Json?             @map("quiz_snapshot")
+  /// [{ questionId, pointsAwarded, maxPoints, needsReview, comment }]
+  results       Json?
+  earnedPoints  Int?              @map("earned_points")
+  maxPoints     Int?              @map("max_points")
+  /// Бүтэн оноо авсан асуултын тоо (IN_PROGRESS үед null)
+  correctCount  Int?              @map("correct_count")
+  /// Үзсэн замын асуултын тоо (IN_PROGRESS үед null)
+  questionCount Int?              @map("question_count")
+  scorePercent  Int?              @map("score_percent")
+  /// Илгээх үеийн тэнцэх оноо
+  passPercent   Int?              @map("pass_percent")
+  /// GRADED үед л утгатай; PENDING_REVIEW үед false
+  passed        Boolean?
+  createdAt     DateTime          @default(now()) @map("created_at")
+  updatedAt     DateTime          @default(now()) @updatedAt @map("updated_at")
+  submittedAt   DateTime?         @map("submitted_at")
+  gradedAt      DateTime?         @map("graded_at")
+  /// `releaseMode: manual` үед гараар нээх хүртэл null
+  releasedAt    DateTime?         @map("released_at")
 
   user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
   lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Restrict)

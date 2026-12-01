@@ -1,6 +1,7 @@
 /** Суралцах: "Миний сургалт", lesson-ы явц, quiz (ticket 12). */
 
 import type { LessonType } from './catalog';
+import type { QuizAnswerV2 } from './quiz';
 
 /** Видеог энэ хувиас дээш үзвэл lesson дууссанд тооцно. */
 export const VIDEO_COMPLETE_PERCENT = 90;
@@ -87,23 +88,58 @@ export interface QuizAttemptInput {
   answers: QuizAnswerInput[];
 }
 
+export type QuizAttemptStatus = 'IN_PROGRESS' | 'PENDING_REVIEW' | 'GRADED';
+
 export interface QuizAttemptView {
   id: string;
+  status: QuizAttemptStatus;
+  /** Бүтэн оноо авсан асуултын тоо (хуучин талбар; PENDING_REVIEW үед түр утга) */
   correctCount: number;
+  /** Learner-ийн үзсэн замын асуултын тоо */
   questionCount: number;
-  /** floor(correct / total × 100) */
+  /** floor(earned / max × 100). PENDING_REVIEW үед түр утга (`passed` = false) */
   scorePercent: number;
   passed: boolean;
+  earnedPoints: number | null;
+  maxPoints: number | null;
   createdAt: string;
+  submittedAt: string | null;
+  gradedAt: string | null;
+  /** `releaseMode: manual` үед null — оноо learner-т нээгдээгүй */
+  releasedAt: string | null;
+}
+
+/** `PATCH /learning/lessons/:id/quiz/attempts/:attemptId` — бүх хариултыг бүтнээр нь солино (autosave) */
+export interface QuizAttemptSaveInput {
+  answers: QuizAnswerV2[];
+}
+
+export interface QuizAttemptOrder {
+  questionIds: string[];
+  optionIds: Record<string, string[]>;
+}
+
+/** Эхэлсэн (IN_PROGRESS) оролдлого: хариулт + холисон дараалал */
+export interface QuizInProgressView {
+  id: string;
+  answers: QuizAnswerV2[];
+  /** `shuffleQuestions` / `shuffleOptions` үед хадгалсан дараалал, үгүй бол null */
+  order: QuizAttemptOrder | null;
+  startedAt: string;
 }
 
 export interface QuizState {
   passPercent: number;
   questionCount: number;
+  /** GRADED оролдлогуудын хамгийн өндөр оноо */
   bestScorePercent: number | null;
   passed: boolean;
-  /** Шинэ нь эхэндээ */
+  maxAttempts: number | null;
+  /** Илгээсэн (IN_PROGRESS биш) оролдлогын тоо */
+  submittedCount: number;
+  /** Илгээсэн оролдлогууд, шинэ нь эхэндээ */
   attempts: QuizAttemptView[];
+  inProgress: QuizInProgressView | null;
   /** Хурдны хязгаарт хүрсэн бол дараагийн оролдлого хийж болох цаг (ISO), үгүй бол null */
   nextAttemptAt: string | null;
 }

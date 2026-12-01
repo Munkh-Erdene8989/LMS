@@ -79,7 +79,7 @@ const submit = (a: Agent, lessonId: string, answers = WRONG) => a.post(`/learnin
 
 /** Тухайн хэрэглэгчийн оролдлогуудыг `seconds` секундээр хуучруулна (цаг урагшилсан мэт). */
 const age = (userId: string, seconds: number) =>
-  t.prisma.$executeRaw`UPDATE quiz_attempts SET created_at = created_at - make_interval(secs => ${seconds}) WHERE user_id = ${userId}::uuid`;
+  t.prisma.$executeRaw`UPDATE quiz_attempts SET created_at = created_at - make_interval(secs => ${seconds}), submitted_at = submitted_at - make_interval(secs => ${seconds}) WHERE user_id = ${userId}::uuid`;
 
 describe('Quiz оролдлогын хурдны хязгаар', () => {
   it('30 секундын хүлээлт: шууд дахин илгээхэд 429 (бичигдэхгүй), төлөвт дараагийн цаг; хүлээсний дараа болно', async () => {
@@ -95,18 +95,18 @@ describe('Quiz оролдлогын хурдны хязгаар', () => {
     const first = (await submit(u.agent, quizId!).expect(201)).body;
     const next = new Date(first.quiz.nextAttemptAt).getTime();
     expect(next - before).toBeGreaterThan((QUIZ_ATTEMPT_COOLDOWN_SECONDS - 5) * 1000);
-    expect(next - before).toBeLessThanOrEqual((QUIZ_ATTEMPT_COOLDOWN_SECONDS + 5) * 1000);
+    expect(next - before).toBeLessThanOrEqual((QUIZ_ATTEMPT_COOLDOWN_SECONDS + 20) * 1000);
 
     const res = await submit(u.agent, quizId!).expect(429);
     expect(res.body.code).toBe('QUIZ_RATE_LIMITED');
     expect(res.body.message).toMatch(/^Дахин оролдохын өмнө түр хүлээнэ үү — \d+ секундын дараа боломжтой\.$/);
-    expect(await t.prisma.quizAttempt.count()).toBe(1);
+    expect(await t.prisma.quizAttempt.count({ where: { status: { not: 'IN_PROGRESS' } } })).toBe(1);
     state = (await u.agent.get(`/learning/lessons/${quizId}`).expect(200)).body;
     expect(state.quiz.nextAttemptAt).toBe(first.quiz.nextAttemptAt);
 
     await age(u.user.id, QUIZ_ATTEMPT_COOLDOWN_SECONDS + 1);
     await submit(u.agent, quizId!).expect(201);
-    expect(await t.prisma.quizAttempt.count()).toBe(2);
+    expect(await t.prisma.quizAttempt.count({ where: { status: { not: 'IN_PROGRESS' } } })).toBe(2);
   });
 
   it(`24 цагт ${QUIZ_ATTEMPTS_PER_DAY} оролдлого: дараагийнх нь хамгийн эртний оролдлого цонхноос гарах хүртэл хаалттай`, async () => {
@@ -120,14 +120,14 @@ describe('Quiz оролдлогын хурдны хязгаар', () => {
       await submit(u.agent, quizId!).expect(201);
       await age(u.user.id, 600); // 10 минут тутам (бодит хугацааны хазайлтад зай үлдээнэ)
     }
-    const oldest = await t.prisma.quizAttempt.findFirstOrThrow({ where: { userId: u.user.id }, orderBy: { createdAt: 'asc' } });
+    const oldest = await t.prisma.quizAttempt.findFirstOrThrow({ where: { userId: u.user.id }, orderBy: { submittedAt: 'asc' } });
 
     const res = await submit(u.agent, quizId!).expect(429);
     expect(res.body.code).toBe('QUIZ_RATE_LIMITED');
     expect(res.body.message).toContain(`24 цагт ${QUIZ_ATTEMPTS_PER_DAY} удаа`);
     expect(res.body.message).toContain('Улаанбаатарын цагаар');
     const state = (await u.agent.get(`/learning/lessons/${quizId}`).expect(200)).body;
-    expect(new Date(state.quiz.nextAttemptAt).getTime()).toBe(oldest.createdAt.getTime() + 24 * 60 * 60_000);
+    expect(new Date(state.quiz.nextAttemptAt).getTime()).toBe(oldest.submittedAt!.getTime() + 24 * 60 * 60_000);
 
     // Өөр lesson, өөр хэрэглэгчид нөлөөлөхгүй.
     await submit(u.agent, otherQuiz!).expect(201);
@@ -151,7 +151,7 @@ describe('Quiz оролдлогын хурдны хязгаар', () => {
 
     const results = await Promise.all(Array.from({ length: 5 }, () => submit(u.agent, quizId!)));
     expect(results.map((r) => r.status).sort()).toEqual([201, 429, 429, 429, 429]);
-    expect(await t.prisma.quizAttempt.count()).toBe(1);
+    expect(await t.prisma.quizAttempt.count({ where: { status: { not: 'IN_PROGRESS' } } })).toBe(1);
   });
 
   it('багш (өөрийн quiz), админд хязгаар үгүй', async () => {

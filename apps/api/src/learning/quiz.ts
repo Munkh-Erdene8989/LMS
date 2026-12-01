@@ -1,49 +1,129 @@
-import type { QuizAnswerInput } from '@lms/shared';
+import { randomInt } from 'node:crypto';
+import type { QuizAnswerV2, QuizAttemptOrder, QuizQuestion, StoredQuizV2 } from '@lms/shared';
 import type { StoredQuiz } from '../catalog/lesson-types';
-import { LearningErrors as E } from './errors';
-
-export interface QuizScore {
-  correctCount: number;
-  questionCount: number;
-  /** floor(correct / total × 100) — дээш бөөрөнхийлөхгүй (сертификатын ≥70% босго) */
-  scorePercent: number;
-  passed: boolean;
-  /** Асуултын дарааллаар, хариулаагүй бол хоосон */
-  answers: QuizAnswerInput[];
-}
 
 /**
- * Quiz-ийн оноо. Асуулт бүр 1 оноо: нэг сонголттой — зөв сонголт; олон сонголттой — зөв сонголтуудыг
- * ЯГ ТАГ (илүү, дутуугүй) сонгосон үед л зөв (хэсэгчилсэн оноогүй). Хариулаагүй асуулт буруу.
- * Байхгүй асуулт/сонголт, давхардал, нэг сонголттой асуултад олон сонголт → 400 `INVALID_ANSWERS`.
+ * `lessons.content`-ийг v2 хэлбэрээр. Ticket 49-ийн data migration бүх quiz-ийг v2 болгосны дараа
+ * v1 салбар хэрэггүй болно (хуучин `multiple: boolean` → `single` / `multiple`, 1 section, 1 оноо).
  */
-export function scoreQuiz(quiz: StoredQuiz, input: QuizAnswerInput[]): QuizScore {
-  const byQuestion = new Map(quiz.questions.map((q) => [q.id, q]));
-  const given = new Map<string, Set<string>>();
-  for (const a of input) {
-    const q = byQuestion.get(a.questionId);
-    if (!q || given.has(a.questionId)) throw E.invalidAnswers();
-    const picked = new Set(a.optionIds);
-    if (picked.size !== a.optionIds.length) throw E.invalidAnswers();
-    if (!q.multiple && picked.size > 1) throw E.invalidAnswers();
-    const valid = new Set(q.options.map((o) => o.id));
-    for (const id of picked) if (!valid.has(id)) throw E.invalidAnswers();
-    given.set(a.questionId, picked);
-  }
-
-  let correctCount = 0;
-  for (const q of quiz.questions) {
-    const picked = given.get(q.id) ?? new Set<string>();
-    const correct = new Set(q.correctOptionIds);
-    if (picked.size === correct.size && [...picked].every((id) => correct.has(id))) correctCount++;
-  }
-  const questionCount = quiz.questions.length;
-  const scorePercent = questionCount === 0 ? 0 : Math.floor((correctCount * 100) / questionCount);
+export function asQuizV2(content: unknown): StoredQuizV2 {
+  const c = content as { version?: number };
+  if (c && c.version === 2) return content as StoredQuizV2;
+  const v1 = content as StoredQuiz;
+  const sectionId = 'section-1';
   return {
-    correctCount,
-    questionCount,
-    scorePercent,
-    passed: scorePercent >= quiz.passPercent,
-    answers: quiz.questions.map((q) => ({ questionId: q.id, optionIds: [...(given.get(q.id) ?? [])] })),
+    version: 2,
+    settings: {
+      passPercent: v1.passPercent ?? 0,
+      maxAttempts: null,
+      shuffleQuestions: false,
+      shuffleOptions: false,
+      releaseMode: 'immediate',
+      showMissed: true,
+      showCorrect: 'never',
+      showPoints: true,
+    },
+    sections: [{ id: sectionId, title: '', description: '', media: null, next: { kind: 'submit' } }],
+    questions: (v1.questions ?? []).map((q): QuizQuestion => {
+      const base = {
+        id: q.id,
+        sectionId,
+        text: q.text,
+        description: '',
+        required: false,
+        points: 1,
+        media: null,
+        feedback: { correct: '', incorrect: '' },
+      };
+      return q.multiple
+        ? { ...base, type: 'multiple', options: q.options.map((o) => ({ ...o, media: null })), correctOptionIds: q.correctOptionIds }
+        : { ...base, type: 'single', options: q.options.map((o) => ({ ...o, media: null, goToSectionId: null })), correctOptionIds: q.correctOptionIds };
+    }),
   };
+}
+
+const DATE_RE = /^(\d{4}-)?\d{2}-\d{2}$/;
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Нэг хариулт асуултын төрөлд таарах эсэх (зөв/буруу биш, зөвхөн хэлбэр). */
+export function isValidAnswer(q: QuizQuestion, a: QuizAnswerV2): boolean {
+  switch (q.type) {
+    case 'single':
+    case 'dropdown':
+    case 'multiple': {
+      const ids = a.optionIds ?? [];
+      const valid = new Set(q.options.map((o) => o.id));
+      return new Set(ids).size === ids.length && ids.every((id) => valid.has(id)) && (q.type === 'multiple' || ids.length <= 1);
+    }
+    case 'short':
+      return a.text === undefined || a.text.length <= 1000;
+    case 'paragraph':
+      return a.text === undefined || a.text.length <= q.maxLength;
+    case 'scale':
+      return a.value === undefined || (typeof a.value === 'number' && Number.isInteger(a.value) && a.value >= q.min && a.value <= q.max);
+    case 'date':
+      return a.value === undefined || (typeof a.value === 'string' && DATE_RE.test(a.value));
+    case 'time':
+      return a.value === undefined || (typeof a.value === 'string' && TIME_RE.test(a.value));
+    case 'gridSingle':
+    case 'gridMultiple': {
+      const rows = new Set(q.rows.map((r) => r.id));
+      const cols = new Set(q.columns.map((c) => c.id));
+      return Object.entries(a.grid ?? {}).every(
+        ([row, picked]) =>
+          rows.has(row) && new Set(picked).size === picked.length && picked.every((c) => cols.has(c)) && (q.type === 'gridMultiple' || picked.length <= 1),
+      );
+    }
+    case 'file':
+      return (a.fileKeys?.length ?? 0) <= q.maxFiles;
+  }
+}
+
+/** Байхгүй асуулт, давхардал, төрөлд таарахгүй хариулт байвал `false`. */
+export function answersMatchQuiz(quiz: StoredQuizV2, answers: QuizAnswerV2[]): boolean {
+  const byId = new Map(quiz.questions.map((q) => [q.id, q]));
+  const seen = new Set<string>();
+  for (const a of answers) {
+    const q = byId.get(a.questionId);
+    if (!q || seen.has(a.questionId) || !isValidAnswer(q, a)) return false;
+    seen.add(a.questionId);
+  }
+  return true;
+}
+
+export function hasAnswer(a: QuizAnswerV2 | undefined): boolean {
+  if (!a) return false;
+  return (
+    (a.optionIds?.length ?? 0) > 0 ||
+    (a.text ?? '').trim() !== '' ||
+    (a.value !== undefined && a.value !== '') ||
+    Object.values(a.grid ?? {}).some((c) => c.length > 0) ||
+    (a.fileKeys?.length ?? 0) > 0
+  );
+}
+
+function shuffle<T>(items: T[]): T[] {
+  const a = [...items];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [a[i], a[j]] = [a[j]!, a[i]!];
+  }
+  return a;
+}
+
+/** Эхлэх үед холих: асуулт section дотроо, сонголт асуулт дотроо. Холихгүй бол null. */
+export function buildOrder(quiz: StoredQuizV2): QuizAttemptOrder | null {
+  const { shuffleQuestions, shuffleOptions } = quiz.settings;
+  if (!shuffleQuestions && !shuffleOptions) return null;
+  const questionIds = quiz.sections.flatMap((s) => {
+    const ids = quiz.questions.filter((q) => q.sectionId === s.id).map((q) => q.id);
+    return shuffleQuestions ? shuffle(ids) : ids;
+  });
+  const optionIds: Record<string, string[]> = {};
+  if (shuffleOptions) {
+    for (const q of quiz.questions) {
+      if (q.type === 'single' || q.type === 'dropdown' || q.type === 'multiple') optionIds[q.id] = shuffle(q.options.map((o) => o.id));
+    }
+  }
+  return { questionIds, optionIds };
 }

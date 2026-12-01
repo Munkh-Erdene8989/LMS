@@ -20,6 +20,13 @@ export const LearningErrors = {
         : `Энэ тестийг 24 цагт ${QUIZ_ATTEMPTS_PER_DAY} удаа л бөглөнө. Дараагийн оролдлого: ${formatUbDateTime(nextAt.toISOString())} (Улаанбаатарын цагаар).`;
     return new ApiError(HttpStatus.TOO_MANY_REQUESTS, 'QUIZ_RATE_LIMITED', message);
   },
+  attemptNotFound: () => new ApiError(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'Оролдлого олдсонгүй.'),
+  attemptClosed: () =>
+    new ApiError(HttpStatus.CONFLICT, 'QUIZ_ATTEMPT_CLOSED', 'Энэ оролдлого аль хэдийн илгээгдсэн байна.'),
+  maxAttemptsReached: (max: number) =>
+    new ApiError(HttpStatus.CONFLICT, 'QUIZ_MAX_ATTEMPTS', `Энэ тестийг дээд тал нь ${max} удаа бөглөнө. Оролдлогын эрх дууссан.`),
+  requiredMissing: () =>
+    new ApiError(HttpStatus.BAD_REQUEST, 'QUIZ_REQUIRED_MISSING', 'Заавал бөглөх асуултад хариулаагүй байна.'),
 
   // ---- даалгавар (ticket 13) ----
   notAnAssignment: () => new ApiError(HttpStatus.BAD_REQUEST, 'NOT_AN_ASSIGNMENT', 'Энэ хичээл даалгавар биш.'),

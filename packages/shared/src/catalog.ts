@@ -107,7 +107,7 @@ export interface QuizOption {
   text: string;
 }
 
-export interface QuizQuestion {
+export interface QuizQuestionView {
   id: string;
   text: string;
   /** true = олон сонголттой (бүх зөв сонголтыг яг таг сонгосон үед л зөв), false = нэг сонголттой */
@@ -123,7 +123,7 @@ export interface QuizContent {
   type: 'QUIZ';
   /** Тэнцэх оноо, 0–100 % */
   passPercent: number;
-  questions: QuizQuestion[];
+  questions: QuizQuestionView[];
   answerKey?: Record<string, string[]>;
 }
 

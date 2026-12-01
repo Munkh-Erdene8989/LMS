@@ -12,6 +12,7 @@ export * from './money';
 export * from './subscriptions';
 export * from './referrals';
 export * from './learning';
+export * from './quiz';
 export * from './live';
 export * from './media';
 export * from './certificates';

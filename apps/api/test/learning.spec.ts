@@ -109,7 +109,7 @@ const buyCourse = (a: Agent, courseId: string, expected: number) =>
  */
 const attempt = (a: Agent, lessonId: string, answers: { questionId: string; optionIds: string[] }[]) => ({
   expect: async (status: number) => {
-    await t.prisma.$executeRaw`UPDATE quiz_attempts SET created_at = created_at - interval '25 hours'`;
+    await t.prisma.$executeRaw`UPDATE quiz_attempts SET created_at = created_at - interval '25 hours', submitted_at = submitted_at - interval '25 hours'`;
     return a.post(`/learning/lessons/${lessonId}/quiz-attempts`).send({ answers }).expect(status);
   },
 });
@@ -173,7 +173,7 @@ describe('Quiz — эрх', () => {
     expectNoAnswers(state);
     const result = (await attempt(u.agent, quizId, [{ questionId: Q1, optionIds: [Q1A] }]).expect(201)).body;
     expectNoAnswers(result);
-    expect(Object.keys(result.attempt).sort()).toEqual(['correctCount', 'createdAt', 'id', 'passed', 'questionCount', 'scorePercent']);
+    expect(Object.keys(result.attempt).sort()).toEqual(['correctCount', 'createdAt', 'earnedPoints', 'gradedAt', 'id', 'maxPoints', 'passed', 'questionCount', 'releasedAt', 'scorePercent', 'status', 'submittedAt']);
 
     // Багш нийтийн (learner) endpoint-оор ч хариугүй; зөвхөн засварлах view-д
     const asTeacher = (await tch.agent.get(`/catalog/lessons/${quizId}`).expect(200)).body;
