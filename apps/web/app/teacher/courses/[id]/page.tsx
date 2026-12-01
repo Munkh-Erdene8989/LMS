@@ -40,8 +40,9 @@ import { useToast } from '../../../ui/toast';
 import { PromptDialog } from '../../prompt-dialog';
 import s from '../../teacher.module.css';
 import { useUnsavedWarning } from '../../use-unsaved';
-import { QuizEditor, quizInputFrom } from './quiz-editor';
 import { QuizResponses } from './quiz-responses';
+import { QuizEditor } from './quiz/quiz-editor';
+import { quizV2From } from './quiz/quiz-model';
 
 const MB = 1024 * 1024;
 
@@ -571,7 +572,7 @@ function LessonEditor({
   const [markdown, setMarkdown] = useState(markdownInitial);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [quiz, setQuiz] = useState(() => quizInputFrom(lesson.content));
+  const [quiz, setQuiz] = useState(() => quizV2From(lesson.content));
   const [responsesOpen, setResponsesOpen] = useState(false);
   const assignment = lesson.content.type === 'ASSIGNMENT' ? lesson.content : null;
   const instructionsInitial = assignment?.instructions ?? '';
@@ -579,7 +580,7 @@ function LessonEditor({
   const [instructions, setInstructions] = useState(instructionsInitial);
   const [maxScore, setMaxScore] = useState(maxScoreInitial);
   // Хадгалсны дараа API-ийн өгсөн id-уудтай болгож синк хийнэ
-  useEffect(() => setQuiz(quizInputFrom(lesson.content)), [lesson.content]);
+  useEffect(() => setQuiz(quizV2From(lesson.content)), [lesson.content]);
 
   const dirty =
     !locked &&
@@ -591,7 +592,7 @@ function LessonEditor({
           instructions !== instructionsInitial ||
           maxScore !== maxScoreInitial ||
           liveChanged ||
-          (lesson.type === 'QUIZ' && JSON.stringify(quiz) !== JSON.stringify(quizInputFrom(lesson.content))))));
+          (lesson.type === 'QUIZ' && JSON.stringify(quiz) !== JSON.stringify(quizV2From(lesson.content))))));
   useUnsavedWarning(dirty || uploading);
 
   async function save(e: FormEvent) {
