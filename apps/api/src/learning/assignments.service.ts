@@ -253,7 +253,7 @@ function keyPrefix(lessonId: string, userId: string): string {
 }
 
 /** Файлын өргөтгөл (зөвхөн латин үсэг, тоо; ≤ 10 тэмдэгт), үгүй бол хоосон. */
-function extension(fileName: string): string {
+export function extension(fileName: string): string {
   const ext = /\.([A-Za-z0-9]{1,10})$/.exec(fileName.trim())?.[1];
   return ext ? `.${ext.toLowerCase()}` : '';
 }

@@ -24,3 +24,4 @@ export * from './admin-ops';
 export * from './org-admin';
 export * from './sentry-scrub';
 export * from './quiz-grading';
+export * from './quiz-media';

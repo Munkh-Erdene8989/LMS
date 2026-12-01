@@ -43,6 +43,8 @@ const LessonUpdate = z
   .object({ title, priceCredits: credits, isFreePreview: z.boolean(), content: z.unknown() })
   .partial()
   .strict();
+const QuizImageUpload = z.object({ contentType: z.string().max(100), size: z.number().int().min(1).max(50 * 1024 * 1024) }).strict();
+const QuizImageConfirm = z.object({ fileKey: z.string().min(1).max(300) }).strict();
 const AttachmentCreate = z.object({ fileKey: z.string().min(1).max(300), fileName: z.string().trim().min(1).max(200) }).strict();
 const Reason = z.object({ reason: z.string().trim().min(1).max(2000) });
 const CategoryCreate = z.object({ name: z.string().trim().min(1).max(100), parentId: z.string().uuid().nullable().optional() });
@@ -169,6 +171,26 @@ export class TeacherCourseController {
   @Post('lessons/:id/pdf-upload')
   pdfUpload(@CurrentUser() u: CurrentUserInfo, @Param('id', Uuid) id: string): Promise<UploadTicket> {
     return this.courses.pdfUpload(u.id, id);
+  }
+
+  /** Quiz-ийн зураг: 1) signed upload URL → 2) storage руу PUT → 3) `quiz-image-confirm`. */
+  @Post('lessons/:id/quiz-image-upload')
+  quizImageUpload(
+    @CurrentUser() u: CurrentUserInfo,
+    @Param('id', Uuid) id: string,
+    @Body(new ZodPipe(QuizImageUpload)) b: z.infer<typeof QuizImageUpload>,
+  ): Promise<UploadTicket> {
+    return this.courses.quizImageUpload(u.id, id, b);
+  }
+
+  @Post('lessons/:id/quiz-image-confirm')
+  @HttpCode(200)
+  quizImageConfirm(
+    @CurrentUser() u: CurrentUserInfo,
+    @Param('id', Uuid) id: string,
+    @Body(new ZodPipe(QuizImageConfirm)) b: z.infer<typeof QuizImageConfirm>,
+  ): Promise<{ fileKey: string; size: number; contentType: string }> {
+    return this.courses.quizImageConfirm(u.id, id, b.fileKey);
   }
 
   /** Татаж авах материал: 1) signed upload URL авах → 2) storage руу PUT → 3) `POST attachments`-оор бүртгэх. */
