@@ -161,6 +161,16 @@
 90. As an admin, I want a per-organization progress table (member × course: progress %, best quiz score, certificate) with CSV export, so that I can send reports to the company's HR.
 91. As a teacher, I want to attach downloadable materials (slides, sample code, worksheets) to any lesson, so that learners who can open the lesson can download them.
 
+### Quiz (Google Form хэлбэр)
+92. As a teacher, I want every Google Forms question type in a quiz (single choice, checkboxes, dropdown, short answer, paragraph, linear scale, single/checkbox grid, date, time, file upload), so that I can test understanding in the right format.
+93. As a teacher, I want to set points per question (default 1, 0 = ungraded/survey), so that harder questions weigh more.
+94. As a teacher, I want short answers graded automatically against accepted answers, mixed (non-matching go to me), or fully by hand — chosen per question, so that I control grading.
+95. As a teacher, I want to grade paragraph and file-upload answers, change any answer's points later with a comment, and re-score old attempts after fixing an answer key, so that scores are fair.
+96. As a teacher, I want sections with branching ("go to section based on answer"), required questions, shuffled question/option order, images and YouTube videos, and per-answer feedback, so that my quiz works like Google Forms.
+97. As a teacher, I want to choose when scores are released (immediately / after my review) and what learners see (missed questions, correct answers — always/after pass/never, points), and an attempt limit, so that answers don't leak.
+98. As a teacher, I want a builder with drag-reorder, duplicate, change type, preview, and a responses summary (per-question distribution), so that building and analysing quizzes is easy.
+99. As a learner, I want my in-progress answers autosaved and resumable, and to see "pending review" until my teacher grades, so that I don't lose work and know my status.
+
 ## Implementation Decisions
 
 ### Архитектур
@@ -218,6 +228,59 @@
 - **Урилга**: identifier (утас/имэйл, normalize хийсэн) + байгууллага; төлөв `pending → accepted / canceled`. Тухайн identifier баталгаажсан хэрэглэгч OTP-гоор нэвтрэх, эсвэл identifier холбох үед pending урилгууд гишүүнчлэл болно. Pending урилга + гишүүд ≤ суудлын хязгаар; хэтэрвэл урилга татгалзана. Имэйл урилгад Resend имэйл; утсанд мэдэгдэл явуулахгүй (SMS зөвхөн OTP). Гишүүн болмогц in-app мэдэгдэл.
 - **Сертификат**: одоогийн нөхцөл (бүх lesson дууссан, quiz дундаж ≥70%) — private курст "full course эзэмшсэн" нөхцлийг байгууллагын эрхээр орлуулна. `teacherName` = house teacher (брэнд). Verify хуудас хэвээр.
 - **Хасалт/дуусгавар**: прогресс, quiz оролдлого, сертификат устахгүй; эрх сэргэвэл үргэлжилнэ. Хувийн худалдан авалтад нөлөөлөхгүй.
+
+### Quiz v2 (Google Form хэлбэр)
+Ticket 49–56. Бүх ticket доорх хэлбэрийг **яг ийм нэрээр** ашиглана (`packages/shared/src/quiz.ts`-д төрөл + zod; зэрэг хөгжүүлж байгаа тул нэр/талбар өөрчлөхгүй).
+
+**Хадгалах хэлбэр** (`lessons.content`, `StoredQuizV2`):
+```ts
+{ version: 2,
+  settings: { passPercent: number; maxAttempts: number | null; shuffleQuestions: boolean; shuffleOptions: boolean;
+              releaseMode: 'immediate' | 'manual'; showMissed: boolean; showCorrect: 'never' | 'afterPass' | 'always'; showPoints: boolean },
+  sections: { id; title; description; media: QuizMedia | null; next: { kind: 'next' } | { kind: 'section'; sectionId } | { kind: 'submit' } }[],   // ≥1, ≤20
+  questions: QuizQuestion[] }   // section-ий дарааллаар, question.sectionId
+QuizMedia = { kind: 'image'; fileKey } | { kind: 'youtube'; videoId }
+QuizQuestion = { id; sectionId; type; text; description; required: boolean; points: number /*0–100, int*/;
+                 media: QuizMedia | null; feedback: { correct: string; incorrect: string } } & (
+  | { type: 'single' | 'dropdown'; options: { id; text; media: QuizMedia | null; goToSectionId: string | null | 'submit' }[]; correctOptionIds: string[] }
+  | { type: 'multiple'; options: { id; text; media: QuizMedia | null }[]; correctOptionIds: string[] }
+  | { type: 'short'; acceptedAnswers: string[] /*≤20*/; numericTolerance: number | null; gradingMode: 'auto' | 'hybrid' | 'manual' }
+  | { type: 'paragraph'; maxLength: number /*≤10000*/ }
+  | { type: 'scale'; min: 0 | 1; max: number /*2–10*/; minLabel; maxLabel; correctValue: number | null }
+  | { type: 'gridSingle' | 'gridMultiple'; rows: { id; text }[] /*≤20*/; columns: { id; text }[] /*≤10*/; correct: Record<rowId, columnId[]> }
+  | { type: 'date'; includeYear: boolean; correctValue: string | null /*YYYY-MM-DD эсвэл MM-DD*/ }
+  | { type: 'time'; correctValue: string | null /*HH:mm*/ }
+  | { type: 'file'; maxFiles: number /*1–10*/; allowedMime: string[]; maxBytes: number /*≤50MB, default 10MB*/ } )
+```
+**Хариулт** (`QuizAnswerV2`): `{ questionId; optionIds?; text?; value?; grid?: Record<rowId, columnId[]>; fileKeys? }`.
+
+**Оноолох дүрэм**:
+- Оноо = асуултын `points`. Олон сонголттой асуулт ба checkbox grid-ийн мөр "яг таг" дүрмээр шалгагдана, хэсэгчилсэн оноо байхгүй. Grid асуултад `points` мөр бүрт оноогдоно (max = points × мөрийн тоо).
+- Богино хариулт: `trim`, давхар зайг нэг болгох, том жижиг үсэг ялгахгүйгээр `acceptedAnswers`-тэй харьцуулна. Тоон хариулт ба `numericTolerance` байвал |x − a| ≤ tol.
+  - `hybrid`: таарвал зөв, таарахгүй бол гараар шалгана.
+  - `manual`: үргэлж гараар шалгана.
+- Урт хариулт ба файл: үргэлж гараар шалгана.
+- Шугаман хэмжүүр, огноо, цаг: `correctValue` байвал автоматаар шалгана. `null` бол 0 оноотой асуулт шиг тооцно.
+- `scorePercent = floor(авсан / max × 100)`. Max-д зөвхөн learner-ийн үзсэн замын (branching) `points > 0` асуултууд орно. Max = 0 бол оноогүй quiz тул "дууссан" гэж тэмдэглэнэ, сертификатын дунджид орохгүй.
+
+**Attempt**:
+- Төлөв: `IN_PROGRESS → PENDING_REVIEW | GRADED`. Learner-т quiz бүр дээр нэгээс олон `IN_PROGRESS` оролдлого байхгүй, хариултууд нь автоматаар хадгалагдана.
+- Эхлэх үед холисон дараалал хадгалагдана. Илгээх үед quiz-ийн хуулбар (`quizSnapshot`) болон асуулт бүрийн үр дүн (`results: { questionId; pointsAwarded; maxPoints; needsReview; comment }[]`) хадгалагдана.
+- `maxAttempts`-д зөвхөн илгээсэн оролдлого тооцогдоно.
+- Хамгийн өндөр оноо, `passed`, сертификат зөвхөн `GRADED` оролдлогыг харна.
+
+**Гараар шалгах**:
+- Нийтийн курст эзэн багш болон админ, private курст house teacher болон админ шалгана.
+- Аль ч хариултын оноог дахин өөрчилж (regrade), тайлбар бичиж болно. Өөрчлөлт бүр audit (`quiz_grade_events`)-д бичигдэнэ.
+- Мэдэгдэл: багшид "шалгах хариулт ирлээ", learner-т "оноо гарлаа/өөрчлөгдлөө".
+- Олгосон сертификатыг буцаахгүй.
+- Зөв хариулт засагдвал багш "дахин оноолох" товч дарж хуучин оролдлогуудыг шинэ түлхүүрээр оноолно (хуулбарын түлхүүрийг шинэчилнэ).
+
+**Бусад**:
+- Хуучин quiz-үүд (`multiple: boolean`) data migration-аар v2 болж хөрвөнө: нэг section, `type` = `single`/`multiple`, `points` = 1. Хуучин attempt-ууд `GRADED` гэж тооцогдоно.
+- Private курсийн quiz-д урт хариулт болон файл оруулах асуулт зөвшөөрөгдөнө.
+- Байгууллагын тайланд `pending_reviews` багана нэмэгдэнэ.
+- Цагийн хязгаар хийхгүй.
 
 ### Нэвтрэлт
 - OTP: 6 оронтой, 5 минут хүчинтэй, rate limit (identifier болон IP-ээр).
