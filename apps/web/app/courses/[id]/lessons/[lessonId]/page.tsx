@@ -12,6 +12,7 @@ import { VideoPlayer } from '../../../../video-player';
 import { LessonFrame, type FrameSection } from './lesson-frame';
 import { LessonAttachments } from './lesson-attachments';
 import { LessonLearning } from './lesson-learning';
+import type { LearnerQuiz } from '../../../../quiz/quiz-types';
 import styles from './lesson.module.css';
 
 export const dynamic = 'force-dynamic';
@@ -146,7 +147,8 @@ export default async function LessonPage({ params }: { params: Params }) {
       <LessonLearning
         lessonId={data.lesson.id}
         type={data.lesson.type}
-        quiz={content.type === 'QUIZ' ? content : null}
+        /* ТҮР: v2 learner-safe quiz (ticket 49/50 shared төрлөөр солигдоно) */
+        quiz={content.type === 'QUIZ' ? (content as unknown as LearnerQuiz) : null}
         loginHref={`/login?next=${encodeURIComponent(`/courses/${id}/lessons/${lessonId}`)}`}
       />
     </LessonFrame>
