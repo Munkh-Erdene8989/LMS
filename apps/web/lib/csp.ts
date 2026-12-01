@@ -9,7 +9,9 @@
  */
 const MUX = 'https://*.mux.com';
 const LITIX = 'https://*.litix.io';
-const SUPABASE = 'https://*.supabase.co';
+/** Quiz-ийн YouTube embed (ticket 53): зөвхөн cookie-гүй домэйн. */
+const YOUTUBE = 'https://www.youtube-nocookie.com';
+const SUPABASE ='https://*.supabase.co';
 
 export function buildCsp(nonce: string, isProd: boolean): string {
   return [
@@ -20,7 +22,7 @@ export function buildCsp(nonce: string, isProd: boolean): string {
     `img-src 'self' data: blob: ${SUPABASE} ${MUX} https://qpay.mn https://*.qpay.mn`,
     `media-src 'self' blob: ${MUX}`,
     `connect-src 'self' ${SUPABASE} ${MUX} ${LITIX} https://storage.googleapis.com https://*.googleapis.com https://*.sentry.io${isProd ? '' : ' ws: http://localhost:*'}`,
-    `frame-src 'self' ${SUPABASE}`,
+    `frame-src 'self' ${SUPABASE} ${YOUTUBE}`,
     "font-src 'self' data:",
     "worker-src 'self' blob:",
     "object-src 'none'",

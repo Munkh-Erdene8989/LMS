@@ -7,6 +7,9 @@ import {
   LESSON_ATTACHMENT_MAX_BYTES,
   LESSON_ATTACHMENT_TYPES,
   LESSON_ATTACHMENTS_MAX,
+  QUIZ_IMAGE_MAX_BYTES,
+  QUIZ_IMAGE_TYPES,
+  quizImageKeyPrefix,
   liveEndsAt,
   PDF_MAX_BYTES,
   type CourseDetail,
@@ -259,6 +262,34 @@ export class CourseAuthoringService {
     const key = `lessons/${lesson.id}/${randomUUID()}.pdf`;
     const target = await this.storage.createUploadUrl('private', key);
     return { key, ...target };
+  }
+
+  // ---- quiz-ийн зураг (ticket 53) ---------------------------------------------------------------
+
+  /** Асуулт/сонголт/section-ий зураг: зөвхөн зураг, ≤ 5MB. Дараа нь `quizImageConfirm`-оор шалгана. */
+  async quizImageUpload(teacherId: string, lessonId: string, input: { contentType: string; size: number }): Promise<UploadTicket> {
+    const lesson = await this.editableLesson(teacherId, lessonId);
+    if (lesson.type !== 'QUIZ') throw E.invalidUpload('Энэ хичээл quiz биш.');
+    const ext = QUIZ_IMAGE_TYPES[input.contentType];
+    if (!ext) throw E.invalidUpload('Зөвхөн JPG, PNG, WebP, GIF зураг оруулна.');
+    if (input.size > QUIZ_IMAGE_MAX_BYTES) throw E.invalidUpload('Зураг 5MB-аас ихгүй байх ёстой.');
+    const key = `${quizImageKeyPrefix(lesson.id)}${randomUUID()}.${ext}`;
+    const target = await this.storage.createUploadUrl('private', key);
+    return { key, ...target };
+  }
+
+  /** Upload хийсэн зургийг storage-аас шалгана (төрөл, хэмжээ); буруу бол устгана. Контентод `{ kind: 'image', fileKey }` болгон хадгална. */
+  async quizImageConfirm(teacherId: string, lessonId: string, fileKey: string): Promise<{ fileKey: string; size: number; contentType: string }> {
+    const lesson = await this.editableLesson(teacherId, lessonId);
+    if (lesson.type !== 'QUIZ') throw E.invalidUpload('Энэ хичээл quiz биш.');
+    if (!fileKey.startsWith(quizImageKeyPrefix(lesson.id))) throw E.invalidUpload('Файлын зам буруу.');
+    const info = await this.storage.info('private', fileKey);
+    if (!info) throw E.invalidUpload('Файл upload хийгдээгүй байна.');
+    if (!QUIZ_IMAGE_TYPES[info.contentType] || info.size > QUIZ_IMAGE_MAX_BYTES) {
+      await this.storage.remove('private', fileKey).catch(() => undefined);
+      throw E.invalidUpload('Зураг (JPG, PNG, WebP, GIF) 5MB-аас ихгүй байх ёстой.');
+    }
+    return { fileKey, size: info.size, contentType: info.contentType };
   }
 
   // ---- татаж авах материал ----------------------------------------------------
