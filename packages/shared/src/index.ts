@@ -15,6 +15,7 @@ export * from './learning';
 export * from './live';
 export * from './media';
 export * from './certificates';
+export * from './quiz-summary';
 export * from './payouts';
 export * from './reviews';
 export * from './analytics';

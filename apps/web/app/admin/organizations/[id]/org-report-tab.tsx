@@ -113,7 +113,12 @@ export function OrgReportTab({ organizationId }: { organizationId: string }) {
                       {formatNumber(r.progressPercent)}%{' '}
                       <small className={styles.muted}>{t('orgReport.progressOf', { done: formatNumber(r.completedLessonCount), total: formatNumber(r.lessonCount) })}</small>
                     </td>
-                    <td className={styles.nowrap}>{r.quizAveragePercent === null ? dash : `${formatNumber(r.quizAveragePercent)}%`}</td>
+                    <td className={styles.nowrap}>
+                      {r.quizAveragePercent === null ? dash : `${formatNumber(r.quizAveragePercent)}%`}
+                      {r.pendingReviews > 0 && (
+                        <small className={styles.muted}> {t('orgReport.pendingSuffix', { count: formatNumber(r.pendingReviews) })}</small>
+                      )}
+                    </td>
                     <td className={styles.nowrap}>
                       {r.certificateCode ? (
                         <>

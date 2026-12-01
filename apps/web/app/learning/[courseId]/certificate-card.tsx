@@ -96,7 +96,8 @@ export function CertificateCard({ courseId }: { courseId: string }) {
     );
   }
 
-  const quizOk = e.quizAveragePercent === null ? e.quizCount === 0 : e.quizAveragePercent >= e.minQuizAveragePercent;
+  // Quiz v2: оноогүй (max = 0) quiz-ууд л үлдсэн бол дундаж null — шаардлага хангагдсан; шалгагдахыг хүлээж буй quiz байвал үгүй
+  const quizOk = e.pendingQuizCount === 0 && (e.quizAveragePercent === null || e.quizAveragePercent >= e.minQuizAveragePercent);
   const rows: { ok: boolean; label: string; action?: ReactNode }[] = [
     {
       ok: e.ownsCourse,
@@ -115,7 +116,9 @@ export function CertificateCard({ courseId }: { courseId: string }) {
           {
             ok: quizOk,
             label:
-              e.quizAveragePercent === null
+              e.pendingQuizCount > 0
+                ? t('certificate.reqQuizPending', { count: e.pendingQuizCount })
+                : e.quizAveragePercent === null
                 ? t('certificate.reqQuizNone', { min: e.minQuizAveragePercent })
                 : t('certificate.reqQuiz', {
                     min: e.minQuizAveragePercent,

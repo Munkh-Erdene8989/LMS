@@ -245,6 +245,7 @@ function certificateStatus(c: DemoCourse): CertificateStatus {
       completedLessonCount: completed,
       quizCount: counted.filter((l) => l.type === 'QUIZ').length,
       quizAveragePercent: null,
+      pendingQuizCount: 0,
       minQuizAveragePercent: 70,
       nameMissing: false,
       eligible: false,

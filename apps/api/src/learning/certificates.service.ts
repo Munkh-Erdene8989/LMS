@@ -19,6 +19,7 @@ import { hasOrgCourseAccess } from '../organizations/org-access';
 import { ownsFullCourse, type Db } from '../purchases/entitlements';
 import { renderCertificatePdf } from './certificate-pdf';
 import { CertificateErrors as E } from './errors';
+import { EMPTY_QUIZ_STAT, isAwaitingReview, loadQuizStats, quizAverage, statKey } from './quiz-stats';
 
 /**
  * Нөхцөлд тооцогдох lesson-ы төрөл. ASSIGNMENT (ticket 13) — тооцохгүй (шийдвэр). LIVE — дуусгах механизмгүй
@@ -35,7 +36,9 @@ interface Evaluation {
  * Сертификат (ticket 15). Олгох нөхцөл:
  * 1. курсийг БҮТНЭЭР авсан (`CourseEntitlement`); PRIVATE курст — байгууллагын эрхтэй (`hasOrgCourseAccess`, ticket 47);
  * 2. курсийн архивлаагүй, шалгагдсан (APPROVED) бүх VIDEO/TEXT/PDF/QUIZ lesson дууссан (≥ 1 lesson);
- * 3. эдгээрийн доторх quiz-уудын хамгийн өндөр онооны дундаж ≥ 70% (quiz-гүй бол шаардахгүй);
+ * 3. эдгээрийн доторх quiz-уудын хамгийн өндөр `GRADED` онооны дундаж ≥ 70% (quiz-гүй бол шаардахгүй). Quiz v2 (ticket 56):
+ *    max = 0 (оноогүй) quiz дунджид орохгүй; `GRADED` оролдлогогүй, гэхдээ гараар шалгуулахаар хүлээгдэж буй quiz байвал
+ *    шалгагдтал сертификат олгохгүй (`pendingQuizCount`);
  * 4. profile-д нэртэй.
  * Lesson дуусах / quiz бөглөх үед автоматаар олгоно; нөхцөл өөр замаар биелсэн (жишээ нь дараа нь курсийг
  * бүтнээр авсан, нэрээ оруулсан) үед хэрэглэгч `POST`-оор авна. Олгогдсон сертификат өөрчлөгдөхгүй
@@ -177,15 +180,17 @@ async function evaluate(db: Db, userId: string, courseId: string): Promise<Evalu
   const progress = ids.length
     ? await db.lessonProgress.findMany({
         where: { userId, lessonId: { in: ids } },
-        select: { lessonId: true, completedAt: true, bestScorePercent: true },
+        select: { lessonId: true, completedAt: true },
       })
     : [];
   const byLesson = new Map(progress.map((p) => [p.lessonId, p]));
   const completed = course.lessons.filter((l) => byLesson.get(l.id)?.completedAt).length;
   const quizzes = course.lessons.filter((l) => l.type === 'QUIZ');
-  const quizSum = quizzes.reduce((sum, l) => sum + (byLesson.get(l.id)?.bestScorePercent ?? 0), 0);
-  // floor — 69.9% нь 70%-д хүрэхгүй (ticket 12-ын оноотой ижил)
-  const quizAveragePercent = quizzes.length ? Math.floor(quizSum / quizzes.length) : null;
+  // Оноо зөвхөн `GRADED` оролдлогоос (ticket 56); floor — 69.9% нь 70%-д хүрэхгүй
+  const stats = await loadQuizStats(db, [userId], quizzes.map((l) => l.id));
+  const quizStats = quizzes.map((l) => stats.get(statKey(userId, l.id)) ?? EMPTY_QUIZ_STAT);
+  const quizAveragePercent = quizAverage(quizStats);
+  const pendingQuizCount = quizStats.filter(isAwaitingReview).length;
   const recipientName = user?.name?.trim() ?? '';
 
   const base = {
@@ -195,6 +200,7 @@ async function evaluate(db: Db, userId: string, courseId: string): Promise<Evalu
     completedLessonCount: completed,
     quizCount: quizzes.length,
     quizAveragePercent,
+    pendingQuizCount,
     minQuizAveragePercent: CERTIFICATE_MIN_QUIZ_AVERAGE,
     nameMissing: recipientName === '',
   };
@@ -215,6 +221,7 @@ function isEligible(e: Omit<CertificateEligibility, 'eligible'>): boolean {
     e.ownsCourse &&
     e.lessonCount > 0 &&
     e.completedLessonCount === e.lessonCount &&
+    e.pendingQuizCount === 0 &&
     (e.quizAveragePercent === null || e.quizAveragePercent >= e.minQuizAveragePercent) &&
     !e.nameMissing
   );
@@ -228,6 +235,7 @@ function emptyEligibility(): CertificateEligibility {
     completedLessonCount: 0,
     quizCount: 0,
     quizAveragePercent: null,
+    pendingQuizCount: 0,
     minQuizAveragePercent: CERTIFICATE_MIN_QUIZ_AVERAGE,
     nameMissing: false,
     eligible: false,

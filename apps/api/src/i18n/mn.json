@@ -220,6 +220,7 @@
     "colCourse": "Курс",
     "colProgress": "Явц (%)",
     "colQuiz": "Quiz-ийн дундаж (%)",
+    "colPendingReviews": "pending_reviews",
     "colCertCode": "Сертификатын код",
     "colCertDate": "Сертификат олгосон огноо",
     "colLastActive": "Сүүлд идэвхтэй",
