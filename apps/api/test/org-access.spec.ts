@@ -3,6 +3,7 @@ import { grantRoleByIdentifier } from '../src/admin/roles';
 import { CREDIT_TX_OPTIONS, CreditsService } from '../src/credits/credits.service';
 import { ensureHouseTeacher, getHouseTeacherId } from '../src/organizations/house-teacher';
 import { createTestApp, loginByEmail, type TestApp } from './harness';
+import { legacyStoredToV2 } from './quiz-fixtures';
 
 // Алслагдсан DB (~200мс/хүсэлт).
 jest.setTimeout(180_000);
@@ -64,7 +65,7 @@ async function privateCourse(teacherId: string) {
   });
   const specs: { type: LessonType; content: Prisma.InputJsonValue }[] = [
     { type: 'TEXT', content: { markdown: 'нууц агуулга' } },
-    { type: 'QUIZ', content: QUIZ as unknown as Prisma.InputJsonValue },
+    { type: 'QUIZ', content: legacyStoredToV2(QUIZ) as unknown as Prisma.InputJsonValue },
     { type: 'LIVE', content: { startsAt: new Date(Date.now() + 3 * DAY).toISOString(), durationMinutes: 60, meetingUrl: MEET } },
     { type: 'VIDEO', content: {} },
   ];

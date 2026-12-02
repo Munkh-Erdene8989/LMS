@@ -161,6 +161,8 @@ function QuizPlayer({ lessonId, quiz, initial }: { lessonId: string; quiz: QuizC
   const [now, setNow] = useState(() => Date.now());
   const waitMs = nextAt ? new Date(nextAt).getTime() - now : 0;
   const limited = waitMs > 0;
+  // Ticket 51 шинэ player хүртэл: зөвхөн сонголттой асуулт (single/dropdown/multiple).
+  const questions = quiz.quiz.questions.flatMap((q) => (q.type === 'single' || q.type === 'dropdown' || q.type === 'multiple' ? [q] : []));
 
   useEffect(() => {
     if (!limited) return;
@@ -208,7 +210,7 @@ function QuizPlayer({ lessonId, quiz, initial }: { lessonId: string; quiz: QuizC
   return (
     <section className={styles.quiz}>
       <p className={styles.meta}>
-        {t('quiz.passPercent', { percent: quiz.passPercent })}
+        {t('quiz.passPercent', { percent: quiz.quiz.settings.passPercent })}
         {best !== null && ` · ${t('quiz.best', { percent: best })}`}
       </p>
 
@@ -235,19 +237,19 @@ function QuizPlayer({ lessonId, quiz, initial }: { lessonId: string; quiz: QuizC
         </div>
       ) : (
         <form onSubmit={submit} className={styles.quiz}>
-          {quiz.questions.map((q, i) => (
+          {questions.map((q, i) => (
             <fieldset key={q.id} className={styles.question}>
               <legend>
                 {i + 1}. {q.text}
               </legend>
-              <small className={styles.meta}>{q.multiple ? t('quiz.multiple') : t('quiz.single')}</small>
+              <small className={styles.meta}>{q.type === 'multiple' ? t('quiz.multiple') : t('quiz.single')}</small>
               {q.options.map((o) => (
                 <label key={o.id} className={styles.option}>
                   <input
-                    type={q.multiple ? 'checkbox' : 'radio'}
+                    type={q.type === 'multiple' ? 'checkbox' : 'radio'}
                     name={q.id}
                     checked={(selected[q.id] ?? []).includes(o.id)}
-                    onChange={() => toggle(q.id, o.id, q.multiple)}
+                    onChange={() => toggle(q.id, o.id, q.type === 'multiple')}
                   />
                   {o.text}
                 </label>

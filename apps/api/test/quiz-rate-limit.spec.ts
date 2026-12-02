@@ -2,6 +2,7 @@ import { QUIZ_ATTEMPT_COOLDOWN_SECONDS, QUIZ_ATTEMPTS_PER_DAY } from '@lms/share
 import { grantRoleByIdentifier } from '../src/admin/roles';
 import { CREDIT_TX_OPTIONS, CreditsService } from '../src/credits/credits.service';
 import { createTestApp, loginByEmail, type TestApp } from './harness';
+import { legacyStoredToV2 } from './quiz-fixtures';
 
 jest.setTimeout(180_000);
 
@@ -65,7 +66,7 @@ async function quizCourse(teacherId: string, count = 1) {
         position: i,
         priceCredits: 5,
         reviewStatus: 'APPROVED',
-        content: QUIZ,
+        content: legacyStoredToV2(QUIZ),
       },
     });
     ids.push(l.id);

@@ -9,18 +9,22 @@ type Question = QuizContentInput['questions'][number];
 
 /** API-ийн quiz view (answerKey-тэй) → засварлах оролт (сонголт бүр `correct`). */
 export function quizInputFrom(content: LessonContent): QuizContentInput {
-  if (content.type !== 'QUIZ') return { passPercent: 70, questions: [] };
+  if (content.type !== 'QUIZ' || !content.revealed) return { passPercent: 70, questions: [] };
+  // Ticket 50 шинэ editor хүртэл: зөвхөн сонголттой асуулт (single/dropdown/multiple) засагдана.
   return {
-    passPercent: content.passPercent,
-    questions: content.questions.map((q) => {
-      const correct = content.answerKey?.[q.id] ?? [];
-      return {
-        id: q.id,
-        text: q.text,
-        multiple: q.multiple,
-        options: q.options.map((o) => ({ id: o.id, text: o.text, correct: correct.includes(o.id) })),
-      };
-    }),
+    passPercent: content.quiz.settings.passPercent,
+    questions: content.quiz.questions.flatMap((q) =>
+      q.type === 'single' || q.type === 'dropdown' || q.type === 'multiple'
+        ? [
+            {
+              id: q.id,
+              text: q.text,
+              multiple: q.type === 'multiple',
+              options: q.options.map((o) => ({ id: o.id, text: o.text, correct: q.correctOptionIds.includes(o.id) })),
+            },
+          ]
+        : [],
+    ),
   };
 }
 

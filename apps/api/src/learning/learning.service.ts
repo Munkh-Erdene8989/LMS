@@ -12,13 +12,13 @@ import {
   type MyCourseDetail,
   type MyCourseLesson,
   type QuizAnswerInput,
+  type StoredQuizV2,
   type QuizAttemptResult,
   type QuizAttemptView,
   type QuizState,
 } from '@lms/shared';
 import { STORAGE, type StorageAdapter } from '../adapters/storage';
 import { LessonAccessPolicy, type LessonViewer, type OpenedLesson } from '../catalog/lesson-access';
-import type { StoredQuiz } from '../catalog/lesson-types';
 import { teacherRef, teacherSelect } from '../catalog/public-catalog.service';
 import { orgCourseGrants } from '../organizations/org-access';
 import { PrismaService } from '../prisma/prisma.service';
@@ -216,7 +216,7 @@ export class LearningService {
   async submitQuiz(viewer: LessonViewer, lessonId: string, answers: QuizAnswerInput[]): Promise<QuizAttemptResult> {
     const { lesson, access } = await this.access.open(lessonId, viewer);
     if (lesson.type !== 'QUIZ') throw E.notAQuiz();
-    const quiz = lesson.content as unknown as StoredQuiz;
+    const quiz = lesson.content as unknown as StoredQuizV2;
     const score = scoreQuiz(quiz, answers);
     const limited = rateLimited(access);
 
@@ -236,7 +236,7 @@ export class LearningService {
           correctCount: score.correctCount,
           questionCount: score.questionCount,
           scorePercent: score.scorePercent,
-          passPercent: quiz.passPercent,
+          passPercent: quiz.settings.passPercent,
           passed: score.passed,
         },
       });
@@ -280,7 +280,7 @@ export class LearningService {
     row: LessonProgress | null,
     limited: boolean,
   ): Promise<QuizState> {
-    const quiz = lesson.content as unknown as StoredQuiz;
+    const quiz = lesson.content as unknown as StoredQuizV2;
     const attempts = await db.quizAttempt.findMany({
       where: { userId, lessonId: lesson.id },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -288,10 +288,10 @@ export class LearningService {
     });
     const best = row?.bestScorePercent ?? null;
     return {
-      passPercent: quiz.passPercent,
+      passPercent: quiz.settings.passPercent,
       questionCount: quiz.questions.length,
       bestScorePercent: best,
-      passed: best !== null && best >= quiz.passPercent,
+      passed: best !== null && best >= quiz.settings.passPercent,
       attempts: attempts.map(attemptView),
       // `ATTEMPTS_SHOWN` ≥ `QUIZ_ATTEMPTS_PER_DAY` тул эдгээр мөр хязгаарыг тооцоход хангалттай.
       nextAttemptAt: limited ? (quizNextAttemptAt(attempts.map((a) => a.createdAt))?.toISOString() ?? null) : null,

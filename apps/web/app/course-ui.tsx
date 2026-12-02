@@ -66,19 +66,21 @@ export function LessonContentPreview({ lesson }: { lesson: LessonView }) {
     );
   }
   if (c.type === 'QUIZ') {
-    // Багш/админд л — зөв хариулттай (answerKey)
+    // Багш/админд л — зөв хариулттай (revealed)
+    if (!c.revealed) return <EmptyValue />;
+    const quiz = c.quiz;
     return (
       <div className={styles.stack}>
-        <small className="muted">{t('quiz.passPercent', { percent: c.passPercent })}</small>
-        {c.questions.length === 0 && <EmptyValue />}
+        <small className="muted">{t('quiz.passPercent', { percent: quiz.settings.passPercent })}</small>
+        {quiz.questions.length === 0 && <EmptyValue />}
         <ol className={styles.questions}>
-          {c.questions.map((q) => {
-            const correct = c.answerKey?.[q.id] ?? [];
+          {quiz.questions.map((q) => {
+            const correct = q.type === 'single' || q.type === 'dropdown' || q.type === 'multiple' ? q.correctOptionIds : [];
             return (
               <li key={q.id}>
-                {q.text} <small className="muted">({q.multiple ? t('quiz.multiple') : t('quiz.single')})</small>
+                {q.text} <small className="muted">({q.type === 'multiple' ? t('quiz.multiple') : t('quiz.single')})</small>
                 <ul className={styles.options}>
-                  {q.options.map((o) => (
+                  {(q.type === 'single' || q.type === 'dropdown' || q.type === 'multiple' ? q.options : []).map((o) => (
                     <li key={o.id} className={correct.includes(o.id) ? styles.correct : undefined}>
                       {o.text}
                       {correct.includes(o.id) && ` ✓ ${t('quiz.previewCorrect')}`}

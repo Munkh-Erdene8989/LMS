@@ -3,6 +3,7 @@ import { ASSIGNMENT_FILE_MAX_BYTES } from '@lms/shared';
 import { grantRoleByIdentifier } from '../src/admin/roles';
 import { CREDIT_TX_OPTIONS, CreditsService } from '../src/credits/credits.service';
 import { createTestApp, loginByEmail, type TestApp } from './harness';
+import { legacyStoredToV2 } from './quiz-fixtures';
 
 jest.setTimeout(180_000);
 
@@ -86,7 +87,7 @@ async function course(teacherId: string, lessons: LessonSpec[] = [{ type: 'ASSIG
           (type === 'ASSIGNMENT'
             ? ASSIGNMENT
             : type === 'QUIZ'
-              ? {
+              ? legacyStoredToV2({
                   passPercent: 50,
                   questions: [
                     {
@@ -100,7 +101,7 @@ async function course(teacherId: string, lessons: LessonSpec[] = [{ type: 'ASSIG
                       correctOptionIds: ['00000000-0000-4000-8000-000000000011'],
                     },
                   ],
-                }
+                })
               : { markdown: 'агуулга' }),
       },
     });
