@@ -595,10 +595,12 @@ export function quizVisitedQuestions(quiz: StoredQuizV2, answers: QuizAnswerV2[]
   return visited;
 }
 
-/** STUB (ticket 49 давамгайлна): learner-ийн үзсэн замын `points > 0` асуултуудаар оноолно. */
-export function scoreQuizV2(quiz: StoredQuizV2, answers: QuizAnswerV2[]): QuizScoreV2 {
+/** `visitedQuestionIds` өгвөл замыг дахин тооцохгүй (жишээ нь 52-ийн `computeVisitedPath`-аас). */
+export function scoreQuizV2(quiz: StoredQuizV2, answers: QuizAnswerV2[], visitedQuestionIds?: Iterable<string>): QuizScoreV2 {
   const byId = new Map(answers.map((a) => [a.questionId, a]));
-  const results = quizVisitedQuestions(quiz, answers).map((q) => scoreQuestion(q, byId.get(q.id)));
+  const visited = visitedQuestionIds ? new Set(visitedQuestionIds) : null;
+  const path = visited ? quiz.questions.filter((q) => visited.has(q.id)) : quizVisitedQuestions(quiz, answers);
+  const results = path.map((q) => scoreQuestion(q, byId.get(q.id)));
   const earnedPoints = results.reduce((s, r) => s + r.pointsAwarded, 0);
   const maxPoints = results.reduce((s, r) => s + r.maxPoints, 0);
   return {

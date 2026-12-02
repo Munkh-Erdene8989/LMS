@@ -233,11 +233,11 @@ describe('scoreQuizV2 — grid', () => {
   it('points мөр бүрт: max = points × мөр; мөр бүр тусдаа "яг таг"', () => {
     const q = quiz([grid('g', 'gridMultiple', { r1: ['c1', 'c3'], r2: ['c2'] })]);
     const full = scoreQuizV2(q, [ans('g', { grid: { r1: ['c3', 'c1'], r2: ['c2'] } })]);
-    expect([full.earnedPoints, full.max, full.scorePercent]).toEqual([4, 4, 100]);
+    expect([full.earnedPoints, full.maxPoints, full.scorePercent]).toEqual([4, 4, 100]);
     const half = scoreQuizV2(q, [ans('g', { grid: { r1: ['c1'], r2: ['c2'] } })]);
-    expect([half.earnedPoints, half.max, half.scorePercent]).toEqual([2, 4, 50]);
+    expect([half.earnedPoints, half.maxPoints, half.scorePercent]).toEqual([2, 4, 50]);
     expect(scoreQuizV2(q, [ans('g', { grid: { r1: ['c1', 'c3', 'c2'] } })]).earnedPoints).toBe(0);
-    expect(scoreQuizV2(q, []).max).toBe(4);
+    expect(scoreQuizV2(q, []).maxPoints).toBe(4);
   });
 
   it('gridSingle: мөрөнд нэг сонголт; олон сонголт, байхгүй мөр/багана → INVALID_ANSWERS', () => {
@@ -266,7 +266,7 @@ describe('scoreQuizV2 — нийт оноо', () => {
     const r = scoreQuizV2(q, [ans('a', { optionIds: ['aa'] }), ans('b', { optionIds: ['ba'] })]);
     expect([r.earnedPoints, r.maxPoints, r.scorePercent]).toEqual([5, 5, 100]);
     const none = scoreQuizV2(quiz([single('a', ['a'], { points: 0 })]), [ans('a', { optionIds: ['aa'] })]);
-    expect([none.earnedPoints, none.max, none.scorePercent, none.needsReview]).toEqual([0, 0, 0, false]);
+    expect([none.earnedPoints, none.maxPoints, none.scorePercent, none.needsReview]).toEqual([0, 0, 0, false]);
     expect(scoreQuizV2(quiz([]), [])).toMatchObject({ results: [], earned: 0, max: 0, scorePercent: 0 });
   });
 
@@ -275,9 +275,9 @@ describe('scoreQuizV2 — нийт оноо', () => {
     const answers = [ans('a', { optionIds: ['aa'] }), ans('b', { optionIds: ['ba'] })];
     const path = scoreQuizV2(q, answers, ['a']);
     expect(path.results.map((x) => x.questionId)).toEqual(['a']);
-    expect([path.earnedPoints, path.max, path.scorePercent]).toEqual([2, 2, 100]);
-    expect(scoreQuizV2(q, answers).max).toBe(4);
-    expect(scoreQuizV2(q, answers, new Set(['a', 'b'])).max).toBe(4);
+    expect([path.earnedPoints, path.maxPoints, path.scorePercent]).toEqual([2, 2, 100]);
+    expect(scoreQuizV2(q, answers).maxPoints).toBe(4);
+    expect(scoreQuizV2(q, answers, new Set(['a', 'b'])).maxPoints).toBe(4);
   });
 
   it('унших/гараар шалгах хольц: needsReview нэгдүүлнэ, max гараар шалгах points-ыг агуулна', () => {

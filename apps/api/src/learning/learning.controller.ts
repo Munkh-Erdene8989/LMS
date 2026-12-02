@@ -24,7 +24,7 @@ const AnswerBody = z
     questionId: z.string().min(1).max(100),
     optionIds: z.array(z.string().min(1).max(100)).max(QUIZ_MAX_OPTIONS).optional(),
     text: z.string().max(10_000).optional(),
-    value: z.union([z.number(), z.string().max(20)]).optional(),
+    value: z.union([z.number(), z.string().max(20)]).transform(String).optional(),
     grid: z.record(z.string().max(100), z.array(z.string().max(100)).max(10)).optional(),
     fileKeys: z.array(z.string().min(1).max(300)).max(10).optional(),
   })

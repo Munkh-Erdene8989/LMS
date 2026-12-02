@@ -224,6 +224,8 @@ export function problems(quiz: StoredQuizV2): QuizProblem[] {
  */
 export function quizV2From(content: LessonContent): StoredQuizV2 {
   const c = content as unknown as { type?: string; version?: number; passPercent?: number; answerKey?: Record<string, string[]>; questions?: unknown[] };
+  const wrapped = (content as unknown as { quiz?: { version?: number } }).quiz;
+  if (wrapped?.version === 2) return wrapped as unknown as StoredQuizV2;
   if (c.version === 2) return content as unknown as StoredQuizV2;
   if (c.type !== 'QUIZ') return emptyQuiz();
   const section = blankSection('section-1');

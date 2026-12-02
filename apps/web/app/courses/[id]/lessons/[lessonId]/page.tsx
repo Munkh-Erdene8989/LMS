@@ -148,7 +148,7 @@ export default async function LessonPage({ params }: { params: Params }) {
         lessonId={data.lesson.id}
         type={data.lesson.type}
         /* ТҮР: v2 learner-safe quiz (ticket 49/50 shared төрлөөр солигдоно) */
-        quiz={content.type === 'QUIZ' ? (content as unknown as LearnerQuiz) : null}
+        quiz={content.type === 'QUIZ' ? ((content as unknown as { quiz: LearnerQuiz }).quiz) : null}
         loginHref={`/login?next=${encodeURIComponent(`/courses/${id}/lessons/${lessonId}`)}`}
       />
     </LessonFrame>

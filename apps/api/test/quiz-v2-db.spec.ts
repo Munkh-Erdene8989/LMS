@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import type { Prisma } from '@lms/db';
 import { quizV2Schema, type QuizQuestion, type StoredQuizV2 } from '@lms/shared';
 import { grantRoleByIdentifier } from '../src/admin/roles';
-import { scoreQuizV2 } from '../src/learning/quiz';
+import { scoreQuizV2 } from '@lms/shared';
 import { createTestApp, loginByEmail, type TestApp } from './harness';
 
 jest.setTimeout(180_000);
@@ -116,7 +116,7 @@ describe('Data migration: хуучин quiz → v2', () => {
       { questionId: Q1, optionIds: [Q1B] },
       { questionId: Q2, optionIds: [Q2A] },
     ]);
-    expect([score.earned, score.max, score.scorePercent]).toEqual([1, 2, 50]);
+    expect([score.earnedPoints, score.maxPoints, score.scorePercent]).toEqual([1, 2, 50]);
 
     // TEXT хөндөгдөөгүй; хоосон quiz `{}` → асуултгүй v2, passPercent 70
     expect(rows[1]!.content).toEqual(text);

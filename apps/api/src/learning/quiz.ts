@@ -1,6 +1,10 @@
 import { randomInt } from 'node:crypto';
 import type { QuizAnswerV2, QuizAttemptOrder, QuizQuestion, StoredQuizV2 } from '@lms/shared';
-import type { StoredQuiz } from '../catalog/lesson-types';
+/** Хуучин (v1) хадгалах хэлбэр — migration-аас өмнөх мөрүүдэд. */
+interface StoredQuiz {
+  passPercent: number;
+  questions: { id: string; text: string; multiple: boolean; options: { id: string; text: string }[]; correctOptionIds: string[] }[];
+}
 
 /**
  * `lessons.content`-ийг v2 хэлбэрээр. Ticket 49-ийн data migration бүх quiz-ийг v2 болгосны дараа
