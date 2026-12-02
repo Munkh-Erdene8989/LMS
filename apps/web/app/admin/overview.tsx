@@ -6,10 +6,10 @@ import type { AdminPendingCounts, AdminReportSummary } from '@lms/shared';
 import { api } from '@/lib/client-api';
 import { formatCredits, formatMnt, formatNumber } from '@/lib/format';
 import { t, type MessageKey } from '@/lib/i18n';
-import { ErrorLine, errorText } from './admin-ui';
+import { ErrorLine, errorText, useUrlState } from './admin-ui';
 import { usePending } from './pending';
 import { Skeleton } from '../ui/skeleton';
-import { KpiCard, KpiGrid, PeriodTabs, QueueGrid, SectionHead, periodRanges, type DayRange, type Period } from '../ui/dashboard-widgets';
+import { KpiCard, KpiGrid, PERIODS, PeriodTabs, QueueGrid, SectionHead, periodRanges, type DayRange, type Period } from '../ui/dashboard-widgets';
 import styles from '../ui/dashboard.module.css';
 
 interface Kpi {
@@ -47,9 +47,10 @@ const QUEUES: { key: keyof AdminPendingCounts; label: MessageKey; href: string }
 /** Админы тойм: хүлээгдэж буй ажил, KPI (өмнөх үетэй харьцуулсан), шилдэг курс. */
 export function AdminOverview() {
   const pending = usePending();
-  const [period, setPeriod] = useState<Period>('30');
+  const [period, setPeriod] = useUrlState<Period>('period', '30', PERIODS);
   const [data, setData] = useState<{ current: AdminReportSummary; previous: AdminReportSummary } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const days = Number(period);
 
   useEffect(() => {
@@ -64,7 +65,7 @@ export function AdminOverview() {
     return () => {
       alive = false;
     };
-  }, [days]);
+  }, [days, attempt]);
 
   return (
     <>
@@ -80,7 +81,7 @@ export function AdminOverview() {
         <SectionHead id="kpi-title" title={t('dashboard.kpiTitle')}>
           <PeriodTabs value={period} onChange={setPeriod} />
         </SectionHead>
-        {error && <ErrorLine>{error}</ErrorLine>}
+        {error && <ErrorLine onRetry={() => setAttempt((n) => n + 1)}>{error}</ErrorLine>}
         <KpiGrid busy={!data && !error}>
           {KPIS.map((k) => (
             <KpiCard
@@ -97,7 +98,7 @@ export function AdminOverview() {
       <section className={styles.stack} aria-labelledby="top-courses-title">
         <SectionHead id="top-courses-title" title={t('adminUi.topCoursesTitle')}>
           <Link href="/admin/reports" className={styles.anchor}>
-            {t('adminUi.fullReport')} →
+            {t('adminUi.fullReport')}
           </Link>
         </SectionHead>
         {!data && !error && <Skeleton height={160} radius={12} />}

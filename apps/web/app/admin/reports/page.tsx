@@ -192,7 +192,7 @@ interface TableHead {
 
 function DataTable({ title, head, rows }: { title: string; head: TableHead[]; rows: { key: string; cells: ReactNode[] }[] }) {
   return (
-    <div className={styles.tableWrap}>
+    <div className={styles.tableWrap} tabIndex={0} role="region" aria-label={title}>
       <table className={styles.table}>
         <caption>{title}</caption>
         <thead>

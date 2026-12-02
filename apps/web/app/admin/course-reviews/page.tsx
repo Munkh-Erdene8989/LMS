@@ -8,7 +8,7 @@ import { t, type MessageKey } from '@/lib/i18n';
 import { formatDate } from '@/lib/format';
 import { EmptyState } from '../../ui/empty-state';
 import { EmptyValue } from '../../ui/empty-value';
-import { ErrorLine, LoadingRows, Pill, errorText } from '../admin-ui';
+import { ErrorLine, LoadingRows, PageHead, Pill, errorText } from '../admin-ui';
 import styles from '../admin.module.css';
 
 export default function CourseReviewQueuePage() {
@@ -23,12 +23,12 @@ export default function CourseReviewQueuePage() {
 
   return (
     <div className={styles.stack}>
-      <h1 className={styles.title}>{t('course.reviewQueue')}</h1>
+      <PageHead title={t('course.reviewQueue')} />
       {error && <ErrorLine>{error}</ErrorLine>}
       {!items && !error && <LoadingRows />}
       {items?.length === 0 && <EmptyState title={t('course.queueEmpty')} />}
       {!!items?.length && (
-        <div className={styles.tableWrap}>
+        <div className={styles.tableWrap} tabIndex={0} role="region" aria-label={t('course.reviewQueue')}>
           <table className={styles.table}>
             <caption>{t('course.reviewQueue')}</caption>
             <thead>

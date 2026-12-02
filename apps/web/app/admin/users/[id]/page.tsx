@@ -166,7 +166,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function Table({ title, head, ids, rows }: { title: string; head: { label: string; num?: boolean }[]; ids: string[]; rows: ReactNode[][] }) {
   if (rows.length === 0) return <p className={styles.hint}>{t('adminOps.noRows')}</p>;
   return (
-    <div className={styles.tableWrap}>
+    <div className={styles.tableWrap} tabIndex={0} role="region" aria-label={title}>
       <table className={styles.table}>
         <caption>{title}</caption>
         <thead>

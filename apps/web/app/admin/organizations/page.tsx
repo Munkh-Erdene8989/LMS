@@ -32,7 +32,7 @@ export default function AdminOrganizationsPage() {
       {!items && !error && <LoadingRows />}
       {items?.length === 0 && <EmptyState title={t('orgAdmin.none')} />}
       {items && items.length > 0 && (
-        <div className={styles.tableWrap}>
+        <div className={styles.tableWrap} tabIndex={0} role="region" aria-label={t('orgAdmin.title')}>
           <table className={styles.table}>
             <caption>{t('orgAdmin.title')}</caption>
             <thead>

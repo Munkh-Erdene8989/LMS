@@ -46,7 +46,7 @@ export default function AdminAuditPage() {
       {!items && !error && <LoadingRows />}
       {items?.length === 0 && <EmptyState title={t('admin.auditEmpty')} />}
       {!!items?.length && (
-        <div className={styles.tableWrap}>
+        <div className={styles.tableWrap} tabIndex={0} role="region" aria-label={t('admin.auditTitle')}>
           <table className={styles.table}>
             <caption>{t('admin.auditTitle')}</caption>
             <thead>

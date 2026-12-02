@@ -8,13 +8,13 @@ import { formatDate } from '@/lib/format';
 import { Button } from '../../ui/button';
 import { EmptyState } from '../../ui/empty-state';
 import { useToast } from '../../ui/toast';
-import { ErrorLine, FilterTabs, LoadingRows, ReasonDialog, errorText } from '../admin-ui';
+import { ErrorLine, FilterTabs, LoadingRows, PageHead, ReasonDialog, errorText, useUrlState } from '../admin-ui';
 import styles from '../admin.module.css';
 
 const STATUSES: TeacherApplicationStatus[] = ['SUBMITTED', 'REJECTED', 'APPROVED'];
 
 export default function AdminTeacherApplicationsPage() {
-  const [status, setStatus] = useState<TeacherApplicationStatus>('SUBMITTED');
+  const [status, setStatus] = useUrlState<TeacherApplicationStatus>('status', 'SUBMITTED', STATUSES);
   const [items, setItems] = useState<AdminTeacherApplicationView[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,14 +34,14 @@ export default function AdminTeacherApplicationsPage() {
 
   return (
     <div className={styles.stack}>
-      <h1 className={styles.title}>{t('teacher.adminTitle')}</h1>
+      <PageHead title={t('teacher.adminTitle')} />
       <FilterTabs
         label={t('teacher.adminTitle')}
         value={status}
         onChange={setStatus}
         items={STATUSES.map((s) => ({ key: s, label: t(`teacher.tab${s}` as MessageKey) }))}
       />
-      {error && <ErrorLine>{error}</ErrorLine>}
+      {error && <ErrorLine onRetry={() => void load()}>{error}</ErrorLine>}
       {!items && !error && <LoadingRows />}
       {items?.length === 0 && <EmptyState title={t('teacher.adminEmpty')} />}
       {items?.map((a) => <ApplicationCard key={a.id} app={a} onDone={load} />)}

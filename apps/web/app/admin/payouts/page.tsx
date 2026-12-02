@@ -7,14 +7,14 @@ import { formatDate, formatMnt, formatNumber } from '@/lib/format';
 import { t, type MessageKey } from '@/lib/i18n';
 import { Button } from '../../ui/button';
 import { EmptyState } from '../../ui/empty-state';
-import { ErrorLine, FilterTabs, LoadingRows, Pill, ReasonDialog, errorText } from '../admin-ui';
+import { ErrorLine, FilterTabs, LoadMore, LoadingRows, PageHead, Pill, ReasonDialog, errorText, useUrlState } from '../admin-ui';
 import styles from '../admin.module.css';
 
 const STATUSES: PayoutStatus[] = ['REQUESTED', 'PAID', 'REJECTED'];
 
 /** Payout дараалал: CSV export → банкаар гараар шилжүүлэх → "төлсөн"; татгалзах; багшийн hold. */
 export default function AdminPayoutsPage() {
-  const [status, setStatus] = useState<PayoutStatus>('REQUESTED');
+  const [status, setStatus] = useUrlState<PayoutStatus>('status', 'REQUESTED', STATUSES);
   const [items, setItems] = useState<AdminPayoutView[] | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [holds, setHolds] = useState<PayoutHoldView[]>([]);
@@ -74,7 +74,7 @@ export default function AdminPayoutsPage() {
   return (
     <div className={styles.stackLg}>
       <div className={styles.stack}>
-        <h1 className={styles.title}>{t('payout.adminTitle')}</h1>
+        <PageHead title={t('payout.adminTitle')} hint={status === 'REQUESTED' ? t('payout.adminHint') : undefined} />
         <FilterTabs
           label={t('payout.adminTitle')}
           value={status}
@@ -87,12 +87,11 @@ export default function AdminPayoutsPage() {
             <span className={styles.muted}>{t('payout.queueTotal', { count: items.length, amount: formatMnt(total) })}</span>
           </div>
         )}
-        {status === 'REQUESTED' && <p className={styles.hint}>{t('payout.adminHint')}</p>}
-        {error && <ErrorLine>{error}</ErrorLine>}
+        {error && <ErrorLine onRetry={() => void load()}>{error}</ErrorLine>}
         {!items && !error && <LoadingRows />}
         {items?.length === 0 && <EmptyState title={t('payout.adminEmpty')} />}
         {!!items?.length && (
-          <div className={styles.tableWrap}>
+          <div className={styles.tableWrap} tabIndex={0} role="region" aria-label={t('payout.adminTitle')}>
             <table className={styles.table}>
               <caption>{t('payout.adminTitle')}</caption>
               <thead>
@@ -116,13 +115,7 @@ export default function AdminPayoutsPage() {
             </table>
           </div>
         )}
-        {cursor && (
-          <div>
-            <Button variant="secondary" onClick={() => void more()}>
-              {t('admin.loadMore')}
-            </Button>
-          </div>
-        )}
+        {cursor && <LoadMore onLoad={more} />}
       </div>
 
       <section className={styles.stack} aria-labelledby="payout-holds-title">
@@ -132,7 +125,7 @@ export default function AdminPayoutsPage() {
         {holds.length === 0 ? (
           <p className={styles.hint}>{t('payout.holdsEmpty')}</p>
         ) : (
-          <div className={styles.tableWrap}>
+          <div className={styles.tableWrap} tabIndex={0} role="region" aria-label={t('payout.holdsTitle')}>
             <table className={styles.table}>
               <caption>{t('payout.holdsTitle')}</caption>
               <thead>

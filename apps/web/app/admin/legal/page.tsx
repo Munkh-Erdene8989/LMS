@@ -8,14 +8,14 @@ import { formatDate } from '@/lib/format';
 import { Button } from '../../ui/button';
 import { useConfirm } from '../../ui/confirm';
 import { useToast } from '../../ui/toast';
-import { ErrorLine, FilterTabs, LoadingRows, errorText } from '../admin-ui';
+import { ErrorLine, FilterTabs, LoadingRows, PageHead, errorText, useUrlState } from '../admin-ui';
 import styles from '../admin.module.css';
 
 export default function AdminLegalPage() {
-  const [type, setType] = useState<LegalDocType>('TERMS');
+  const [type, setType] = useUrlState<LegalDocType>('type', 'TERMS', LEGAL_DOC_TYPES);
   return (
     <div className={styles.stack}>
-      <h1 className={styles.title}>{t('admin.legalTitle')}</h1>
+      <PageHead title={t('admin.legalTitle')} />
       <FilterTabs
         label={t('admin.legalTitle')}
         value={type}

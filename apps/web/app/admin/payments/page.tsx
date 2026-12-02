@@ -11,7 +11,7 @@ import { Button } from '../../ui/button';
 import { useConfirm } from '../../ui/confirm';
 import { EmptyState } from '../../ui/empty-state';
 import { useToast } from '../../ui/toast';
-import { ErrorLine, FilterTabs, LoadingRows, Pill, ReasonDialog, errorText } from '../admin-ui';
+import { ErrorLine, FilterTabs, LoadingRows, PageHead, Pill, ReasonDialog, errorText, useUrlState } from '../admin-ui';
 import styles from '../admin.module.css';
 
 type Kind = PaymentIssueKind | 'ALL';
@@ -21,7 +21,7 @@ export default function AdminPaymentIssuesPage() {
   const confirm = useConfirm();
   const toast = useToast();
   const [data, setData] = useState<PaymentIssuesView | null>(null);
-  const [kind, setKind] = useState<Kind>('ALL');
+  const [kind, setKind] = useUrlState<Kind>('kind', 'ALL', ['ALL', ...PAYMENT_ISSUE_KINDS]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -57,10 +57,10 @@ export default function AdminPaymentIssuesPage() {
 
   return (
     <div className={styles.stack}>
-      <h1 className={styles.title}>{t('adminOps.paymentsTitle')}</h1>
-      <p className={styles.hint}>
-        {t('adminOps.paymentsHint')} {data && t('adminOps.staleHint', { minutes: data.staleMinutes })}
-      </p>
+      <PageHead
+        title={t('adminOps.paymentsTitle')}
+        hint={`${t('adminOps.paymentsHint')} ${data ? t('adminOps.staleHint', { minutes: data.staleMinutes }) : ''}`.trim()}
+      />
       <div className={styles.toolbar}>
         <FilterTabs
           label={t('adminOps.paymentsTitle')}
@@ -76,11 +76,11 @@ export default function AdminPaymentIssuesPage() {
           {t('adminOps.reconcile')}
         </Button>
       </div>
-      {error && <ErrorLine>{error}</ErrorLine>}
+      {error && <ErrorLine onRetry={() => void load()}>{error}</ErrorLine>}
       {!data && !error && <LoadingRows />}
       {data && items.length === 0 && <EmptyState title={t('adminOps.noIssues')} />}
       {items.length > 0 && (
-        <div className={styles.tableWrap}>
+        <div className={styles.tableWrap} tabIndex={0} role="region" aria-label={t('adminOps.paymentsTitle')}>
           <table className={styles.table}>
             <caption>{t('adminOps.paymentsTitle')}</caption>
             <thead>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { t } from '@/lib/i18n';
 import { Button } from '../ui/button';
 import { Dialog, DialogActions } from '../ui/dialog';
@@ -9,11 +9,78 @@ import styles from './admin.module.css';
 
 export { errorText } from '@/lib/client-api';
 
-export function ErrorLine({ children }: { children: ReactNode }) {
+/** Алдааны мөр. `onRetry` өгвөл «Дахин оролдох» товч гарна — ачаалалтын алдаанд dead end үлдээхгүй. */
+export function ErrorLine({ children, onRetry }: { children: ReactNode; onRetry?: () => void }) {
   return (
-    <p role="alert" className={styles.error}>
-      {children}
-    </p>
+    <div role="alert" className={`${styles.error} ${styles.errorRow}`}>
+      <span>{children}</span>
+      {onRetry && (
+        <Button variant="secondary" size="sm" onClick={onRetry}>
+          {t('admin.retry')}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** Хуудасны толгой: нэг `<h1>`, нэмэлт тайлбар, баруун талын үйлдлүүд. */
+export function PageHead({ title, hint, children }: { title: string; hint?: ReactNode; children?: ReactNode }) {
+  return (
+    <header className={styles.pageHead}>
+      <div className={styles.pageHeadText}>
+        <h1 className={styles.title}>{title}</h1>
+        {hint && <p className={styles.hint}>{hint}</p>}
+      </div>
+      {children && <div className={styles.pageHeadActions}>{children}</div>}
+    </header>
+  );
+}
+
+/**
+ * Filter/tab-ийн төлөвийг URL-ийн query-д хадгална (refresh, хуваалцах, Back ажиллана). Анхдагч утга URL-д
+ * бичигдэхгүй. `allowed` өгвөл URL-аас ирсэн мэдэхгүй утгыг үл тоомсорлоно.
+ * Админ хуудсууд нэвтрэлт тодорхой болсны дараа (зөвхөн client дээр) mount хийгддэг тул lazy init аюулгүй.
+ */
+export function useUrlState<T extends string>(key: string, fallback: T, allowed?: readonly T[]): [T, (next: T) => void] {
+  const [value, setValue] = useState<T>(() => {
+    if (typeof window === 'undefined') return fallback;
+    const raw = new URLSearchParams(window.location.search).get(key);
+    if (raw === null) return fallback;
+    return !allowed || (allowed as readonly string[]).includes(raw) ? (raw as T) : fallback;
+  });
+  const set = useCallback(
+    (next: T) => {
+      setValue(next);
+      const url = new URL(window.location.href);
+      if (next === fallback) url.searchParams.delete(key);
+      else url.searchParams.set(key, next);
+      window.history.replaceState(window.history.state, '', url);
+    },
+    [key, fallback],
+  );
+  return [value, set];
+}
+
+/** «Цааш үзэх» товч: ачаалж байх үед disabled + индикатор. */
+export function LoadMore({ onLoad }: { onLoad: () => Promise<void> | void }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <div>
+      <Button
+        variant="secondary"
+        loading={busy}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            await onLoad();
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {t('admin.loadMore')}
+      </Button>
+    </div>
   );
 }
 
@@ -101,10 +168,16 @@ export function ReasonDialog({
 }: ReasonDialogProps) {
   const [value, setValue] = useState(initialValue);
   const [busy, setBusy] = useState(false);
+  const [invalid, setInvalid] = useState(false);
+  const fieldRef = useRef<HTMLTextAreaElement & HTMLInputElement>(null);
   const fieldId = useId();
+  const errorId = useId();
 
   useEffect(() => {
-    if (open) setValue(initialValue);
+    if (open) {
+      setValue(initialValue);
+      setInvalid(false);
+    }
   }, [open, initialValue]);
 
   const trimmed = value.trim();
@@ -112,7 +185,12 @@ export function ReasonDialog({
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!valid || busy) return;
+    if (busy) return;
+    if (!valid) {
+      setInvalid(true);
+      fieldRef.current?.focus();
+      return;
+    }
     setBusy(true);
     try {
       await onSubmit(trimmed);
@@ -124,28 +202,44 @@ export function ReasonDialog({
 
   return (
     <Dialog open={open} onClose={onClose} title={title} description={description}>
-      <form className={styles.dialogForm} onSubmit={submit}>
+      <form className={styles.dialogForm} onSubmit={submit} noValidate>
         <div className={styles.field}>
           <label htmlFor={fieldId}>{label}</label>
           {multiline ? (
             <textarea
+              ref={fieldRef}
               id={fieldId}
               className={`input ${styles.textarea}`}
               rows={3}
               required={minLength > 0}
               maxLength={maxLength}
+              aria-invalid={invalid && !valid ? true : undefined}
+              aria-describedby={errorId}
               value={value}
               onChange={(e) => setValue(e.target.value)}
             />
           ) : (
-            <input id={fieldId} className="input" required={minLength > 0} maxLength={maxLength} value={value} onChange={(e) => setValue(e.target.value)} />
+            <input
+              ref={fieldRef}
+              id={fieldId}
+              className="input"
+              required={minLength > 0}
+              maxLength={maxLength}
+              aria-invalid={invalid && !valid ? true : undefined}
+              aria-describedby={errorId}
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+            />
           )}
+          <p id={errorId} className={styles.error} aria-live="polite">
+            {invalid && !valid ? t('admin.reasonTooShort', { min: minLength }) : null}
+          </p>
         </div>
         <DialogActions>
           <Button variant="secondary" onClick={onClose}>
             {t('ui.cancel')}
           </Button>
-          <Button type="submit" variant={danger ? 'danger' : 'primary'} disabled={!valid} loading={busy}>
+          <Button type="submit" variant={danger ? 'danger' : 'primary'} loading={busy} loadingLabel={t('admin.processing')}>
             {confirmLabel}
           </Button>
         </DialogActions>

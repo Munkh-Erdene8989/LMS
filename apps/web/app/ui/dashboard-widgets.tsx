@@ -139,9 +139,6 @@ export function QueueGrid({ items, emptyText }: { items: QueueItem[]; emptyText:
           <Link href={q.href} className={styles.queue} data-active={q.count ? 'true' : undefined}>
             <span className={styles.queueCount}>{q.count === undefined ? '…' : formatNumber(q.count)}</span>
             <span className={styles.queueLabel}>{q.label}</span>
-            <span className={styles.queueArrow} aria-hidden="true">
-              →
-            </span>
           </Link>
         </li>
       ))}

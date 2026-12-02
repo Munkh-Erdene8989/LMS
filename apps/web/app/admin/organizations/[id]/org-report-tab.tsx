@@ -85,7 +85,7 @@ export function OrgReportTab({ organizationId }: { organizationId: string }) {
       {!report && !error && <LoadingRows />}
       {report && report.rows.length === 0 && <EmptyState title={t('orgReport.empty')} />}
       {report && report.rows.length > 0 && (
-        <div className={styles.tableWrap}>
+        <div className={styles.tableWrap} tabIndex={0} role="region" aria-label={t('orgAdmin.tabReport')}>
           <table className={styles.table}>
             <caption>{t('orgAdmin.tabReport')}</caption>
             <thead>

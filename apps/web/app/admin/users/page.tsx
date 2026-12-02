@@ -8,13 +8,13 @@ import { formatDate, formatNumber } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import { Button } from '../../ui/button';
 import { EmptyState } from '../../ui/empty-state';
-import { ErrorLine, LoadingRows, Pill, errorText } from '../admin-ui';
+import { ErrorLine, LoadMore, LoadingRows, PageHead, Pill, errorText, useUrlState } from '../admin-ui';
 import styles from '../admin.module.css';
 
-/** Хэрэглэгч хайх (утас, имэйл, нэр). */
+/** Хэрэглэгч хайх (утас, имэйл, нэр). Хайлт URL-ийн `?q=`-д хадгалагдана. */
 export default function AdminUsersPage() {
-  const [q, setQ] = useState('');
-  const [applied, setApplied] = useState('');
+  const [applied, setApplied] = useUrlState<string>('q', '');
+  const [q, setQ] = useState(applied);
   const [items, setItems] = useState<AdminUserRow[] | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -53,25 +53,37 @@ export default function AdminUsersPage() {
 
   return (
     <div className={styles.stack}>
-      <h1 className={styles.title}>{t('adminOps.usersTitle')}</h1>
+      <PageHead title={t('adminOps.usersTitle')} />
       <form onSubmit={submit} className={styles.toolbar} role="search">
         <input
           className={`input ${styles.grow}`}
           type="search"
           name="q"
           autoComplete="off"
+          spellCheck={false}
           placeholder={t('adminOps.searchPlaceholder')}
           aria-label={t('adminOps.searchPlaceholder')}
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
         <Button type="submit">{t('adminOps.search')}</Button>
+        {applied && (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setQ('');
+              setApplied('');
+            }}
+          >
+            {t('admin.clearSearch')}
+          </Button>
+        )}
       </form>
-      {error && <ErrorLine>{error}</ErrorLine>}
+      {error && <ErrorLine onRetry={() => void load()}>{error}</ErrorLine>}
       {!items && !error && <LoadingRows />}
-      {items?.length === 0 && <EmptyState title={t('adminOps.noUsers')} />}
+      {items?.length === 0 && <EmptyState title={t('adminOps.noUsers')} description={applied ? t('admin.noUsersHint', { q: applied }) : undefined} />}
       {items && items.length > 0 && (
-        <div className={styles.tableWrap}>
+        <div className={styles.tableWrap} tabIndex={0} role="region" aria-label={t('adminOps.usersTitle')}>
           <table className={styles.table}>
             <caption>{t('adminOps.usersTitle')}</caption>
             <thead>
@@ -88,7 +100,7 @@ export default function AdminUsersPage() {
                 <tr key={u.id}>
                   <th scope="row" className={styles.wrap}>
                     <Link className={styles.anchor} href={`/admin/users/${u.id}`}>
-                      {[u.name ?? t('admin.someone'), u.phone, u.email].filter(Boolean).join(' · ')}
+                      {u.name ?? t('admin.someone')}
                     </Link>
                     <span className={styles.pills}>
                       {u.roles.map((r) => (
@@ -98,6 +110,7 @@ export default function AdminUsersPage() {
                       ))}
                       {u.blockedAt && <Pill tone="err">{t('adminOps.blockedPill')}</Pill>}
                     </span>
+                    {(u.phone || u.email) && <div className={`${styles.muted} ${styles.small}`}>{[u.phone, u.email].filter(Boolean).join(', ')}</div>}
                   </th>
                   <td className={styles.num}>{formatNumber(u.creditBalance)}</td>
                   <td className={styles.nowrap}>{formatDate(u.createdAt)}</td>
@@ -107,13 +120,7 @@ export default function AdminUsersPage() {
           </table>
         </div>
       )}
-      {cursor && (
-        <div>
-          <Button variant="secondary" onClick={() => void more()}>
-            {t('admin.loadMore')}
-          </Button>
-        </div>
-      )}
+      {cursor && <LoadMore onLoad={more} />}
     </div>
   );
 }

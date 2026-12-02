@@ -8,7 +8,7 @@ import { formatDate } from '@/lib/format';
 import { t, type MessageKey } from '@/lib/i18n';
 import { Button } from '../../ui/button';
 import { EmptyState } from '../../ui/empty-state';
-import { ErrorLine, FilterTabs, LoadingRows, Pill, ReasonDialog, errorText } from '../admin-ui';
+import { ErrorLine, FilterTabs, LoadMore, LoadingRows, PageHead, Pill, ReasonDialog, errorText, useUrlState } from '../admin-ui';
 import styles from '../admin.module.css';
 
 type Kind = 'post' | 'comment';
@@ -18,8 +18,8 @@ const STATUSES: Status[] = ['ALL', 'VISIBLE', 'HIDDEN'];
 
 /** Community moderation: бүх багшийн сүүлийн нийтлэл/сэтгэгдлийг шалтгаантай нуух, сэргээх, устгах (audit-тай). */
 export default function AdminCommunityPage() {
-  const [kind, setKind] = useState<Kind>('post');
-  const [status, setStatus] = useState<Status>('ALL');
+  const [kind, setKind] = useUrlState<Kind>('kind', 'post', KINDS);
+  const [status, setStatus] = useUrlState<Status>('status', 'ALL', STATUSES);
   const [items, setItems] = useState<AdminCommunityItem[] | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -58,8 +58,7 @@ export default function AdminCommunityPage() {
 
   return (
     <div className={styles.stack}>
-      <h1 className={styles.title}>{t('communityAdmin.title')}</h1>
-      <p className={styles.hint}>{t('communityAdmin.hint')}</p>
+      <PageHead title={t('communityAdmin.title')} hint={t('communityAdmin.hint')} />
       <div className={styles.toolbar}>
         <FilterTabs
           label={t('communityAdmin.title')}
@@ -75,17 +74,11 @@ export default function AdminCommunityPage() {
           items={STATUSES.map((s) => ({ key: s, label: t(`communityAdmin.status${s}` as MessageKey) }))}
         />
       </div>
-      {error && <ErrorLine>{error}</ErrorLine>}
+      {error && <ErrorLine onRetry={() => void load()}>{error}</ErrorLine>}
       {!items && !error && <LoadingRows />}
       {items?.length === 0 && <EmptyState title={t('communityAdmin.empty')} />}
       {items?.map((i) => <ModerationRow key={i.id} item={i} onChange={replace} onDeleted={drop} />)}
-      {cursor && (
-        <div>
-          <Button variant="secondary" onClick={() => void more()}>
-            {t('admin.loadMore')}
-          </Button>
-        </div>
-      )}
+      {cursor && <LoadMore onLoad={more} />}
     </div>
   );
 }

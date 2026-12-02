@@ -10,7 +10,7 @@ import { t, type MessageKey } from '@/lib/i18n';
 import { Button } from '../../../ui/button';
 import { useConfirm } from '../../../ui/confirm';
 import { EmptyState } from '../../../ui/empty-state';
-import { ErrorLine, FilterTabs, LoadingRows, Pill, errorText } from '../../admin-ui';
+import { ErrorLine, FilterTabs, LoadingRows, Pill, errorText, useUrlState } from '../../admin-ui';
 import styles from '../../admin.module.css';
 import { OrgForm, draftBody, draftFromRow } from '../org-form';
 import { ORG_STATUS_TONE } from '../org-status';
@@ -19,13 +19,14 @@ import { OrgReportTab } from './org-report-tab';
 
 /** Хэсгүүд: `courses` (ticket 46), `report` (ticket 48). */
 type Tab = 'members' | 'courses' | 'report';
+const TABS: Tab[] = ['members', 'courses', 'report'];
 
 export default function AdminOrganizationDetailPage() {
   const { id } = useParams<{ id: string }>();
   const confirm = useConfirm();
   const [org, setOrg] = useState<OrgAdminDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>('members');
+  const [tab, setTab] = useUrlState<Tab>('tab', 'members', TABS);
 
   const load = useCallback(async () => {
     try {
@@ -39,7 +40,7 @@ export default function AdminOrganizationDetailPage() {
     void load();
   }, [load]);
 
-  if (error && !org) return <ErrorLine>{error}</ErrorLine>;
+  if (error && !org) return <ErrorLine onRetry={() => void load()}>{error}</ErrorLine>;
   if (!org) return <LoadingRows />;
 
   return (
@@ -154,7 +155,7 @@ function MembersTab({ org, reload }: { org: OrgAdminDetail; reload: () => Promis
           </div>
         </form>
         {result && (
-          <div className={styles.tableWrap}>
+          <div className={styles.tableWrap} tabIndex={0} role="region" aria-label={t('orgAdmin.inviteResults')}>
             <table className={styles.table}>
               <caption>{t('orgAdmin.inviteResults')}</caption>
               <thead>
@@ -187,7 +188,7 @@ function MembersTab({ org, reload }: { org: OrgAdminDetail; reload: () => Promis
         {org.members.length === 0 ? (
           <EmptyState title={t('orgAdmin.noMembers')} />
         ) : (
-          <div className={styles.tableWrap}>
+          <div className={styles.tableWrap} tabIndex={0} role="region" aria-label={t('orgAdmin.tabMembers')}>
             <table className={styles.table}>
               <caption>{t('orgAdmin.tabMembers')}</caption>
               <thead>
@@ -242,7 +243,7 @@ function MembersTab({ org, reload }: { org: OrgAdminDetail; reload: () => Promis
         {org.invitations.length === 0 ? (
           <EmptyState title={t('orgAdmin.noInvitations')} />
         ) : (
-          <div className={styles.tableWrap}>
+          <div className={styles.tableWrap} tabIndex={0} role="region" aria-label={t('orgAdmin.invitationsTitle', { count: formatNumber(org.invitations.length) })}>
             <table className={styles.table}>
               <caption>{t('orgAdmin.invitationsTitle', { count: formatNumber(org.invitations.length) })}</caption>
               <thead>

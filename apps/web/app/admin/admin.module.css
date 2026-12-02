@@ -39,6 +39,34 @@
   font-size: var(--fs-small);
 }
 
+.errorRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+}
+
+.pageHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-4);
+}
+
+.pageHeadText {
+  display: grid;
+  gap: var(--s-1);
+  min-width: 0;
+  max-width: 72ch;
+}
+
+.pageHeadActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
 .info {
   margin: 0;
   color: var(--ok);
@@ -55,6 +83,7 @@
 
 .back {
   justify-self: start;
+  border-radius: var(--r-sm);
   min-height: 44px;
   display: inline-flex;
   align-items: center;
@@ -128,6 +157,11 @@
   background: var(--surface);
 }
 
+.tableWrap:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+
 .table {
   width: 100%;
   border-collapse: separate;
@@ -138,7 +172,7 @@
 .table th,
 .table td {
   height: 44px;
-  padding: 6px var(--s-3);
+  padding: var(--s-2) var(--s-3);
   border-bottom: 1px solid var(--border);
   text-align: left;
   vertical-align: middle;
@@ -158,7 +192,8 @@
   border-bottom: 0;
 }
 
-.table tbody tr:hover td {
+.table tbody tr:hover td,
+.table tbody tr:hover th {
   background: var(--bg-alt);
 }
 
@@ -202,6 +237,13 @@
 
 .anchor:hover {
   text-decoration: underline;
+}
+
+.anchor:focus-visible,
+.back:focus-visible {
+  outline: none;
+  border-radius: var(--r-sm);
+  box-shadow: var(--ring);
 }
 
 /* --- Items (контент картууд) --- */
@@ -403,6 +445,11 @@
 
 .table tbody th {
   font-weight: 500;
+  background: var(--surface);
+}
+
+.table tbody tr:hover th {
+  background: var(--bg-alt);
 }
 
 /* --- Mobile хүснэгт: хэвтээ гүйлгэнэ, эхний багана тогтмол --- */
@@ -412,8 +459,14 @@
     -webkit-overflow-scrolling: touch;
   }
 
+  .tabs > *,
+  .rowActions > * {
+    min-height: 44px;
+  }
+
   .table th:first-child,
   .table td:first-child {
+    max-width: 55vw;
     position: sticky;
     left: 0;
     z-index: 1;

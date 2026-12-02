@@ -9,7 +9,7 @@ import { t, type MessageKey } from '@/lib/i18n';
 import { Stars } from '../../courses/[id]/reviews-ui';
 import { Button } from '../../ui/button';
 import { EmptyState } from '../../ui/empty-state';
-import { ErrorLine, FilterTabs, LoadingRows, Pill, ReasonDialog, errorText } from '../admin-ui';
+import { ErrorLine, FilterTabs, LoadMore, LoadingRows, PageHead, Pill, ReasonDialog, errorText, useUrlState } from '../admin-ui';
 import styles from '../admin.module.css';
 
 type Status = 'ALL' | 'VISIBLE' | 'HIDDEN';
@@ -17,7 +17,7 @@ const STATUSES: Status[] = ['ALL', 'VISIBLE', 'HIDDEN'];
 
 /** Үнэлгээний moderation: зохисгүй үнэлгээ/хариултыг шалтгаантай нуух, сэргээх (audit-тай). */
 export default function AdminReviewsPage() {
-  const [status, setStatus] = useState<Status>('ALL');
+  const [status, setStatus] = useUrlState<Status>('status', 'ALL', STATUSES);
   const [items, setItems] = useState<AdminReviewView[] | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -53,25 +53,18 @@ export default function AdminReviewsPage() {
 
   return (
     <div className={styles.stack}>
-      <h1 className={styles.title}>{t('review.adminTitle')}</h1>
-      <p className={styles.hint}>{t('review.adminHint')}</p>
+      <PageHead title={t('review.adminTitle')} hint={t('review.adminHint')} />
       <FilterTabs
         label={t('review.adminTitle')}
         value={status}
         onChange={setStatus}
         items={STATUSES.map((s) => ({ key: s, label: t(`review.tab${s}` as MessageKey) }))}
       />
-      {error && <ErrorLine>{error}</ErrorLine>}
+      {error && <ErrorLine onRetry={() => void load()}>{error}</ErrorLine>}
       {!items && !error && <LoadingRows />}
       {items?.length === 0 && <EmptyState title={t('review.adminEmpty')} />}
       {items?.map((r) => <ReviewModeration key={r.id} review={r} onChange={replace} />)}
-      {cursor && (
-        <div>
-          <Button variant="secondary" onClick={() => void more()}>
-            {t('admin.loadMore')}
-          </Button>
-        </div>
-      )}
+      {cursor && <LoadMore onLoad={more} />}
     </div>
   );
 }
