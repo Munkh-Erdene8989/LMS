@@ -180,7 +180,7 @@ describe('Quiz — эрх', () => {
     expectNoAnswers(state);
     const result = (await attempt(u.agent, quizId, [{ questionId: Q1, optionIds: [Q1A] }]).expect(201)).body;
     expectNoAnswers(result);
-    expect(Object.keys(result.attempt).sort()).toEqual(['correctCount', 'createdAt', 'earnedPoints', 'gradedAt', 'id', 'maxPoints', 'passed', 'questionCount', 'releasedAt', 'scorePercent', 'status', 'submittedAt']);
+    expect(Object.keys(result.attempt).sort()).toEqual(['answers', 'correctCount', 'createdAt', 'earnedPoints', 'gradedAt', 'id', 'maxPoints', 'passed', 'questionCount', 'quizSnapshot', 'releasedAt', 'results', 'scorePercent', 'status', 'submittedAt']);
 
     // Багш нийтийн (learner) endpoint-оор ч хариугүй; зөвхөн засварлах view-д
     const asTeacher = (await tch.agent.get(`/catalog/lessons/${quizId}`).expect(200)).body;

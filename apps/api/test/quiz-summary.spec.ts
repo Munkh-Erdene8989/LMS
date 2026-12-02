@@ -72,6 +72,7 @@ const attempt = (userId: string, courseId: string, lessonId: string, o: AttemptO
       earnedPoints: 0,
       results: o.results ?? undefined,
       gradedAt: (o.status ?? 'GRADED') === 'GRADED' ? new Date() : null,
+      submittedAt: o.status === 'IN_PROGRESS' ? null : new Date(),
     },
   });
 
@@ -266,7 +267,7 @@ describe('Сертификат — quiz v2 дүрэм', () => {
     expect(await t.prisma.certificate.count()).toBe(0);
 
     // Багш шалгаж GRADED болгоно
-    await t.prisma.$executeRaw`UPDATE quiz_attempts SET status = 'GRADED', score_percent = 80 WHERE lesson_id = ${q2}::uuid`;
+    await t.prisma.$executeRaw`UPDATE quiz_attempts SET status = 'GRADED', score_percent = 80, graded_at = now() WHERE lesson_id = ${q2}::uuid`;
     const after = await status(l.agent, c.id);
     expect(after.eligibility).toMatchObject({ quizAveragePercent: 90, pendingQuizCount: 0, eligible: true });
     await l.agent.post(`/learning/courses/${c.id}/certificate`).expect(201);
