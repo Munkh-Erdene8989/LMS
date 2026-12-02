@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { Suspense, useCallback, useEffect, useId, useState, type FormEvent, type KeyboardEvent } from 'react';
 import {
   ASSIGNMENT_COMMENT_MAX,
   type AssignmentInboxItem,
@@ -13,17 +13,30 @@ import { t } from '@/lib/i18n';
 import { SubmissionFileLink } from '../../courses/[id]/lessons/[lessonId]/assignment-ui';
 import { Button } from '../../ui/button';
 import { EmptyState } from '../../ui/empty-state';
+import { PageLoading } from '../../ui/page-loading';
 import { Skeleton } from '../../ui/skeleton';
 import { useToast } from '../../ui/toast';
 import s from '../teacher.module.css';
+import { useUnsavedWarning } from '../use-unsaved';
+import { useUrlState } from '../use-url-state';
 
 const STATUSES: AssignmentInboxStatus[] = ['UNREVIEWED', 'REVIEWED'];
 
 /** Багшийн даалгавар шалгах inbox: суралцагч × даалгавар бүрийн хамгийн сүүлийн илгээлт. */
 export default function AssignmentInboxPage() {
+  return (
+    <Suspense fallback={<PageLoading container="none" cards={2} />}>
+      <AssignmentInbox />
+    </Suspense>
+  );
+}
+
+function AssignmentInbox() {
+  const url = useUrlState();
   const fail = useApiFailure();
   const uid = useId();
-  const [status, setStatus] = useState<AssignmentInboxStatus>('UNREVIEWED');
+  const status: AssignmentInboxStatus = url.get('status') === 'REVIEWED' ? 'REVIEWED' : 'UNREVIEWED';
+  const setStatus = (next: AssignmentInboxStatus) => url.set({ status: next === 'UNREVIEWED' ? null : next });
   const [items, setItems] = useState<AssignmentInboxItem[] | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [unreviewed, setUnreviewed] = useState<number | null>(null);
@@ -121,6 +134,7 @@ function InboxCard({ item, onReviewed }: { item: AssignmentInboxItem; onReviewed
   const [comment, setComment] = useState(item.review?.comment ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useUnsavedWarning(score !== (item.review ? String(item.review.score) : '') || comment !== (item.review?.comment ?? ''));
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -192,7 +206,7 @@ function InboxCard({ item, onReviewed }: { item: AssignmentInboxItem; onReviewed
             {error}
           </small>
         )}
-        <Button type="submit" className={s.startSelf} loading={busy}>
+        <Button type="submit" className={s.startSelf} loading={busy} loadingLabel={t('teacherUi.saving')}>
           {item.review ? t('assignment.updateReview') : t('assignment.saveReview')}
         </Button>
       </form>

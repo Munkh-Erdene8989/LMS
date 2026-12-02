@@ -1,8 +1,9 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '@/lib/i18n';
 import { Button } from '../../../../ui/button';
+import { useConfirm } from '../../../../ui/confirm';
 import { MediaField, QuestionFields } from './question-fields';
 import {
   blankQuestion,
@@ -112,7 +113,7 @@ function QuestionCard({ question, number, quiz, flagged, onChange, onDuplicate, 
     <fieldset className={`${q.card} ${flagged ? q.flagged : ''}`} {...dropProps}>
       <legend>{t('quiz.editorQuestion', { n: number })}</legend>
       <div className={q.cardHead}>
-        <span className={q.handle} draggable aria-label={t('quiz.drag')} title={t('quiz.drag')} {...dragProps}>
+        <span className={q.handle} draggable aria-hidden="true" title={t('quiz.drag')} {...dragProps}>
           ⋮⋮
         </span>
         <select className="input" aria-label={t('quiz.type')} value={question.type} onChange={(e) => onChange(changeType(question, e.target.value as QuizQuestion['type']))}>
@@ -139,7 +140,7 @@ function QuestionCard({ question, number, quiz, flagged, onChange, onDuplicate, 
       </div>
       <label className={q.field}>
         {t('quiz.editorQuestionText')}
-        <textarea className="input" name={`text-${question.id}`} autoComplete="off" rows={2} maxLength={2000} value={question.text} onChange={(e) => set({ text: e.target.value })} />
+        <textarea className="input" id={`qtext-${question.id}`} name={`text-${question.id}`} autoComplete="off" rows={2} maxLength={2000} value={question.text} onChange={(e) => set({ text: e.target.value })} />
       </label>
       <label className={q.field}>
         {t('quiz.description')}
@@ -259,10 +260,40 @@ function SectionHeader({
  * хуулах/устгах/төрөл солих, preview, `problems()` анхааруулга. Хадгалах нь эх формын "Хадгалах" товчоор.
  */
 export function QuizEditor({ value, onChange }: { value: StoredQuizV2; onChange: (next: StoredQuizV2) => void }) {
+  const confirm = useConfirm();
   const [mode, setMode] = useState<'edit' | 'preview'>('edit');
+  const [focusId, setFocusId] = useState<string | null>(null);
   const dragId = useRef<string | null>(null);
   const issues = useMemo(() => problems(value), [value]);
   const flaggedQuestions = new Set(issues.map((i) => i.questionId).filter(Boolean));
+  const totalPoints = value.questions.reduce((sum, x) => sum + x.points, 0);
+
+  // Шинэ асуулт нэмэхэд текстийн талбар руу focus (keyboard урсгал тасрахгүй)
+  useEffect(() => {
+    if (!focusId) return;
+    document.getElementById(`qtext-${focusId}`)?.focus();
+    setFocusId(null);
+  }, [focusId, value.questions]);
+
+  async function removeQuestion(id: string) {
+    const ok = await confirm({
+      title: t('teacherUi.removeQuestionTitle'),
+      body: t('teacherUi.removeQuestionBody'),
+      confirmLabel: t('quiz.editorRemove'),
+      danger: true,
+    });
+    if (ok) onChange({ ...value, questions: value.questions.filter((x) => x.id !== id) });
+  }
+
+  async function removeQuizSection(id: string, title: string) {
+    const ok = await confirm({
+      title: t('teacherUi.removeQuizSectionTitle'),
+      body: title ? `${title}. ${t('teacherUi.removeQuizSectionBody')}` : t('teacherUi.removeQuizSectionBody'),
+      confirmLabel: t('quiz.removeSection'),
+      danger: true,
+    });
+    if (ok) onChange(removeSection(value, id));
+  }
 
   const updateQuestion = (next: QuizQuestion) => onChange({ ...value, questions: value.questions.map((x) => (x.id === next.id ? next : x)) });
   const updateSection = (next: QuizSection) => onChange({ ...value, sections: value.sections.map((x) => (x.id === next.id ? next : x)) });
@@ -295,12 +326,15 @@ export function QuizEditor({ value, onChange }: { value: StoredQuizV2; onChange:
   return (
     <div className={q.root}>
       <div className={q.toolbar}>
-        <strong>{t('quiz.editorTitle')}</strong>
-        <div className={q.actions} role="tablist">
-          <Button variant={mode === 'edit' ? 'primary' : 'secondary'} size="sm" role="tab" aria-selected={mode === 'edit'} onClick={() => setMode('edit')}>
+        <div>
+          <strong>{t('quiz.editorTitle')}</strong>
+          <div className={q.hint}>{t('teacherUi.quizQuestionsCount', { count: value.questions.length, points: totalPoints })}</div>
+        </div>
+        <div className={q.actions} role="group" aria-label={t('teacherUi.quizViewMode')}>
+          <Button variant={mode === 'edit' ? 'primary' : 'secondary'} size="sm" aria-pressed={mode === 'edit'} onClick={() => setMode('edit')}>
             {t('quiz.modeEdit')}
           </Button>
-          <Button variant={mode === 'preview' ? 'primary' : 'secondary'} size="sm" role="tab" aria-selected={mode === 'preview'} onClick={() => setMode('preview')}>
+          <Button variant={mode === 'preview' ? 'primary' : 'secondary'} size="sm" aria-pressed={mode === 'preview'} onClick={() => setMode('preview')}>
             {t('quiz.modePreview')}
           </Button>
         </div>
@@ -334,7 +368,7 @@ export function QuizEditor({ value, onChange }: { value: StoredQuizV2; onChange:
                   sections={value.sections}
                   onChange={updateSection}
                   onMove={(dir) => onChange(moveSection(value, si, si + dir))}
-                  onRemove={() => onChange(removeSection(value, section.id))}
+                  onRemove={() => void removeQuizSection(section.id, section.title)}
                 />
                 {list.length === 0 && <p className={q.hint}>{t('quiz.editorEmpty')}</p>}
                 {list.map((question, qi) => (
@@ -350,7 +384,7 @@ export function QuizEditor({ value, onChange }: { value: StoredQuizV2; onChange:
                       const at = value.questions.findIndex((x) => x.id === question.id) + 1;
                       onChange({ ...value, questions: [...value.questions.slice(0, at), copy, ...value.questions.slice(at)] });
                     }}
-                    onRemove={() => onChange({ ...value, questions: value.questions.filter((x) => x.id !== question.id) })}
+                    onRemove={() => void removeQuestion(question.id)}
                     onMove={(dir) => stepQuestion(question, dir)}
                     dragProps={{
                       onDragStart: (e) => {
@@ -368,7 +402,11 @@ export function QuizEditor({ value, onChange }: { value: StoredQuizV2; onChange:
                 <Button
                   variant="secondary"
                   className={q.startSelf}
-                  onClick={() => onChange(normalizeOrder({ ...value, questions: [...value.questions, blankQuestion(section.id)] }))}
+                  onClick={() => {
+                    const fresh = blankQuestion(section.id);
+                    onChange(normalizeOrder({ ...value, questions: [...value.questions, fresh] }));
+                    setFocusId(fresh.id);
+                  }}
                 >
                   {t('quiz.editorAddQuestion')}
                 </Button>

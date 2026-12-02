@@ -31,6 +31,8 @@
 
 .title {
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 1.75rem;
   line-height: 1.2;
   letter-spacing: -0.01em;
@@ -62,10 +64,19 @@
 }
 
 .back {
+  display: inline-flex;
+  align-items: center;
   justify-self: start;
+  min-height: 32px;
   color: var(--muted);
   font-size: var(--fs-small);
   text-decoration: none;
+}
+
+.back:focus-visible {
+  outline: none;
+  border-radius: var(--r-sm);
+  box-shadow: var(--ring);
 }
 
 .back:hover {
@@ -212,8 +223,6 @@
   color: var(--muted);
   font-size: var(--fs-micro);
   font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -299,8 +308,9 @@
   display: grid;
   gap: 10px;
   padding: 12px;
-  border: 1px dashed var(--border);
-  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-alt);
 }
 
 .sectionHead,
@@ -322,6 +332,18 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.lessonRow {
+  min-height: 44px;
+  padding: 4px 4px 4px 10px;
+  border-radius: var(--r-sm);
+  background: var(--bg);
+}
+
+.lessonTitle {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .lessonMeta {
@@ -535,4 +557,135 @@
 
 .responseBars {
   max-width: 480px;
+}
+
+/* --- Шүүлт (URL-д хадгалагдана) --- */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+
+.chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.chip:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+
+.chipCount {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+.search {
+  flex: 0 1 280px;
+  min-width: 0;
+}
+
+.sub {
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+/* --- Засварлагчийн хадгалах мөр: урт хуудсанд үргэлж харагдана --- */
+.stickyBar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 -4px;
+  padding: 10px 4px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.dirtyDot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--warn);
+  font-size: var(--fs-small);
+}
+
+.dirtyDot::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* --- Тест шалгах --- */
+.reviewHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.answerBox {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--border);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  background: var(--bg-alt);
+  overflow-wrap: anywhere;
+}
+
+.cardDone {
+  border-left: 3px solid var(--ok);
+}
+
+.cardTodo {
+  border-left: 3px solid var(--warn);
+}
+
+@media (max-width: 640px) {
+  .title {
+    font-size: 1.5rem;
+  }
+
+  .lessonRow {
+    align-items: flex-start;
+  }
+
+  .search {
+    flex-basis: 100%;
+  }
+
+  .scoreInput,
+  .narrowInput {
+    max-width: none;
+  }
 }
