@@ -89,6 +89,7 @@ const attempt = (
       status: o.status ?? 'GRADED',
       maxPoints: o.maxPoints ?? 10,
       earnedPoints: 0,
+      gradedAt: (o.status ?? 'GRADED') === 'GRADED' ? new Date() : null,
     },
   });
 

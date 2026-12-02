@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { UploadTicket } from '@lms/shared';
+import type { QuizAttemptResult, QuizInProgressView, UploadTicket } from '@lms/shared';
 import { api, ApiRequestError, errorText } from '@/lib/client-api';
 import { formatDate } from '@/lib/format';
 import { t } from '@/lib/i18n';
@@ -13,7 +13,15 @@ import { missingRequired, nextStep, questionsOfSection, toAnswerMap, walkPath, t
 import { QuizLessonContext } from './quiz-media';
 import { QuizResultView, resultPhase } from './quiz-result';
 import { QuizSectionView } from './quiz-section-view';
-import type { LearnerQuiz, QuizAnswerV2, QuizAttemptV2, QuizStateV2 } from './quiz-types';
+import {
+  fromApiAttempt,
+  fromApiInProgress,
+  fromApiQuizState,
+  type LearnerQuiz,
+  type QuizAnswerV2,
+  type QuizAttemptV2,
+  type QuizStateV2,
+} from './quiz-types';
 import styles from './quiz.module.css';
 
 const AUTOSAVE_DELAY_MS = 1000;
@@ -57,7 +65,7 @@ export function QuizPlayer({
   const submitted = attempts.filter((a) => a.status !== 'IN_PROGRESS');
   const { maxAttempts } = quiz.settings;
   const remaining = maxAttempts === null ? null : Math.max(0, maxAttempts - submitted.length);
-  const best = initial?.bestScorePercent ?? null;
+  const [best, setBest] = useState<number | null>(initial?.bestScorePercent ?? null);
 
   /** Хадгалалтыг дарааллаар (давхцуулалгүй) PATCH хийнэ. */
   const save = useCallback(
@@ -112,7 +120,7 @@ export function QuizPlayer({
     setBusy(true);
     setError(null);
     try {
-      const a = (await api<QuizAttemptV2>(base, { method: 'POST', body: {} })).data;
+      const a = fromApiInProgress((await api<QuizInProgressView>(base, { method: 'POST', body: {} })).data);
       setAttempts((prev) => (prev.some((x) => x.id === a.id) ? prev : [a, ...prev]));
       begin(a);
     } catch (err) {
@@ -189,8 +197,11 @@ export function QuizPlayer({
     setError(null);
     try {
       await save(active.id);
-      const done = (await api<QuizAttemptV2>(`${base}/${active.id}/submit`, { method: 'POST', body: {} })).data;
-      setAttempts((prev) => [done, ...prev.filter((a) => a.id !== done.id)]);
+      const res = (await api<QuizAttemptResult>(`${base}/${active.id}/submit`, { method: 'POST', body: {} })).data;
+      const done = fromApiAttempt(res.attempt);
+      const fresh = fromApiQuizState(res.quiz);
+      setAttempts(fresh ? fresh.attempts : (prev) => [done, ...prev.filter((a) => a.id !== done.id)]);
+      setBest(res.quiz.bestScorePercent);
       setActive(null);
       setShown(done);
       if (done.status === 'GRADED' && done.passed && resultPhase(done, quiz.settings) === 'scored') toast(t('quiz.passed'));

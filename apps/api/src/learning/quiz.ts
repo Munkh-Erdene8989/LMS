@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import type { QuizAnswerV2, QuizAttemptOrder, QuizQuestion, StoredQuizV2 } from '@lms/shared';
+import { isValidQuizDate, type QuizAnswerV2, type QuizAttemptOrder, type QuizQuestion, type StoredQuizV2 } from '@lms/shared';
 /** Хуучин (v1) хадгалах хэлбэр — migration-аас өмнөх мөрүүдэд. */
 interface StoredQuiz {
   passPercent: number;
@@ -46,8 +46,22 @@ export function asQuizV2(content: unknown): StoredQuizV2 {
   };
 }
 
-const DATE_RE = /^(\d{4}-)?\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+const noValue = (a: QuizAnswerV2): boolean => a.value === undefined || a.value === '';
+
+/** Шугаман хэмжүүр: бүхэл тоо, min–max дотор. */
+function validScale(v: string, min: number, max: number): boolean {
+  if (!/^\d{1,2}$/.test(v.trim())) return false;
+  const n = Number(v);
+  return n >= min && n <= max;
+}
+
+/** Бодит хуанлийн огноо; жилгүй асуултад `YYYY-MM-DD` ирвэл `MM-DD`-ээр шалгана. */
+function validDate(v: string, includeYear: boolean): boolean {
+  if (includeYear) return isValidQuizDate(v, true);
+  return isValidQuizDate(/^\d{4}-\d{2}-\d{2}$/.test(v) ? v.slice(5) : v, false);
+}
 
 /** Нэг хариулт асуултын төрөлд таарах эсэх (зөв/буруу биш, зөвхөн хэлбэр). */
 export function isValidAnswer(q: QuizQuestion, a: QuizAnswerV2): boolean {
@@ -63,12 +77,13 @@ export function isValidAnswer(q: QuizQuestion, a: QuizAnswerV2): boolean {
       return a.text === undefined || a.text.length <= 1000;
     case 'paragraph':
       return a.text === undefined || a.text.length <= q.maxLength;
+    // `value` string хэлбэрээр ирнэ (controller String болгоно); '' = хариулаагүй
     case 'scale':
-      return a.value === undefined || (typeof a.value === 'number' && Number.isInteger(a.value) && a.value >= q.min && a.value <= q.max);
+      return noValue(a) || validScale(String(a.value), q.min, q.max);
     case 'date':
-      return a.value === undefined || (typeof a.value === 'string' && DATE_RE.test(a.value));
+      return noValue(a) || validDate(String(a.value), q.includeYear);
     case 'time':
-      return a.value === undefined || (typeof a.value === 'string' && TIME_RE.test(a.value));
+      return noValue(a) || TIME_RE.test(String(a.value));
     case 'gridSingle':
     case 'gridMultiple': {
       const rows = new Set(q.rows.map((r) => r.id));

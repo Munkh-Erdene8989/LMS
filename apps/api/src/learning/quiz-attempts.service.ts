@@ -5,12 +5,14 @@ import {
   quizNextAttemptAt,
   quizVisitedQuestions,
   scoreQuizV2,
+  toQuizViewV2,
   type LessonAccessReason,
   type QuizAnswerV2,
   type QuizAttemptOrder,
   type QuizAttemptResult,
   type QuizAttemptView,
   type QuizInProgressView,
+  type QuizQuestionResult,
   type QuizState,
 } from '@lms/shared';
 import { ApiError } from '../auth/errors';
@@ -151,7 +153,7 @@ export class QuizAttemptsService {
         graded ? { bestScorePercent: score.maxPoints > 0 ? score.scorePercent : undefined, complete: passed } : {},
       );
       return {
-        attempt: attemptView(updated),
+        attempt: learnerAttemptView(updated),
         progress: progressView(progress),
         quiz: await this.state(tx, viewer.id, lesson, progress, limited),
         passed,
@@ -201,7 +203,7 @@ export class QuizAttemptsService {
       passed: best !== null && best >= quiz.settings.passPercent,
       maxAttempts: quiz.settings.maxAttempts,
       submittedCount,
-      attempts: submitted.map(attemptView),
+      attempts: submitted.map(learnerAttemptView),
       inProgress: inProgress ? inProgressView(inProgress) : null,
       // `ATTEMPTS_SHOWN` ≥ `QUIZ_ATTEMPTS_PER_DAY` тул эдгээр мөр хязгаарыг тооцоход хангалттай.
       nextAttemptAt: limited ? (quizNextAttemptAt(submitted.map((a) => a.submittedAt!))?.toISOString() ?? null) : null,
@@ -268,5 +270,24 @@ export function attemptView(a: QuizAttempt): QuizAttemptView {
     submittedAt: a.submittedAt?.toISOString() ?? null,
     gradedAt: a.gradedAt?.toISOString() ?? null,
     releasedAt: a.releasedAt?.toISOString() ?? null,
+  };
+}
+
+/**
+ * Learner-т харуулах оролдлого: өөрийн хариулт + settings-ийн дагуу асуулт бүрийн үр дүн, илгээх үеийн quiz.
+ * Зөв хариу (түлхүүр) зөвхөн `showCorrect` зөвшөөрсөн үед; оноо нээгдээгүй (manual / pending) бол үр дүнгүй.
+ */
+export function learnerAttemptView(a: QuizAttempt): QuizAttemptView {
+  const base = { ...attemptView(a), answers: (a.answers ?? []) as unknown as QuizAnswerV2[], results: null, quizSnapshot: null };
+  if (!a.quizSnapshot) return base;
+  const snapshot = asQuizV2(a.quizSnapshot);
+  const { settings } = snapshot;
+  const released = a.status === 'GRADED' && (settings.releaseMode === 'immediate' || a.releasedAt !== null);
+  const canShowCorrect = released && (settings.showCorrect === 'always' || (settings.showCorrect === 'afterPass' && a.passed === true));
+  const showResults = released && (settings.showMissed || settings.showPoints || canShowCorrect);
+  return {
+    ...base,
+    results: showResults ? ((a.results ?? null) as unknown as QuizQuestionResult[] | null) : null,
+    quizSnapshot: canShowCorrect ? snapshot : toQuizViewV2(snapshot),
   };
 }

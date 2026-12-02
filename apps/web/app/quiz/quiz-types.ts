@@ -126,3 +126,33 @@ export interface QuizStateV2 {
   bestScorePercent: number | null;
   attempts: QuizAttemptV2[];
 }
+
+// ---- API (ticket 50) → UI хөрвүүлэлт ----------------------------------------------
+// API: илгээсэн оролдлогууд `attempts`-д, эхэлсэн (IN_PROGRESS) нь `inProgress`-д тусдаа ирнэ.
+
+type ApiAttempt = import('@lms/shared').QuizAttemptView;
+type ApiInProgress = import('@lms/shared').QuizInProgressView;
+type ApiQuizState = import('@lms/shared').QuizState;
+
+export function fromApiAttempt(a: ApiAttempt): QuizAttemptV2 {
+  return {
+    ...a,
+    order: null,
+    answers: a.answers ?? [],
+    results: a.results ?? null,
+    quizSnapshot: (a.quizSnapshot ?? null) as QuizAttemptV2['quizSnapshot'],
+  };
+}
+
+export function fromApiInProgress(p: ApiInProgress): QuizAttemptV2 {
+  return { id: p.id, status: 'IN_PROGRESS', order: p.order, answers: p.answers, results: null, createdAt: p.startedAt, submittedAt: null };
+}
+
+export function fromApiQuizState(s: ApiQuizState | null | undefined): QuizStateV2 | null {
+  if (!s) return null;
+  return {
+    passPercent: s.passPercent,
+    bestScorePercent: s.bestScorePercent,
+    attempts: [...(s.inProgress ? [fromApiInProgress(s.inProgress)] : []), ...s.attempts.map(fromApiAttempt)],
+  };
+}

@@ -12,7 +12,7 @@ import { CheckIcon } from '../../../../learning/icons';
 import { Button, LinkButton } from '../../../../ui/button';
 import { useToast } from '../../../../ui/toast';
 import { QuizPlayer } from '../../../../quiz/quiz-player';
-import type { LearnerQuiz, QuizStateV2 } from '../../../../quiz/quiz-types';
+import { fromApiQuizState, type LearnerQuiz } from '../../../../quiz/quiz-types';
 import { AssignmentPanel } from './assignment-ui';
 import { LESSON_PROGRESS_EVENT } from './lesson-frame';
 import styles from './lesson.module.css';
@@ -82,7 +82,7 @@ export function LessonLearning({
   if (!state) return null;
 
   if (type === 'QUIZ' && quiz) {
-    return <QuizPlayer lessonId={lessonId} quiz={quiz} initial={state.quiz as unknown as QuizStateV2 | null} onProgress={notifyProgress} />;
+    return <QuizPlayer lessonId={lessonId} quiz={quiz} initial={fromApiQuizState(state.quiz)} onProgress={notifyProgress} />;
   }
   if (type === 'ASSIGNMENT' && state.assignment) {
     // Анхны илгээлтээр lesson дуусна — төлөвийг панель өөрөө харуулна

@@ -529,11 +529,14 @@ function scoreQuestion(q: QuizQuestion, answer: QuizAnswerV2 | undefined): QuizQ
     case 'single':
     case 'dropdown':
     case 'multiple':
+      // Зөв хариу тохируулаагүй бол 0 оноотой асуулт шиг (SPEC)
+      if (q.correctOptionIds.length === 0) return done(0, 0);
       return done(sameSet(answer?.optionIds ?? [], q.correctOptionIds) ? P : 0, P);
     case 'short': {
       const text = answer?.text ?? '';
       const answered = norm(text) !== '';
       if (q.gradingMode === 'manual') return done(0, P, answered);
+      if (q.gradingMode === 'auto' && q.acceptedAnswers.length === 0) return done(0, 0);
       if (shortMatches(q, text)) return done(P, P);
       return done(0, P, q.gradingMode === 'hybrid' && answered);
     }
@@ -553,9 +556,11 @@ function scoreQuestion(q: QuizQuestion, answer: QuizAnswerV2 | undefined): QuizQ
       return q.correctValue === null ? done(0, 0) : done(answer?.value !== undefined && String(answer.value).trim() === q.correctValue ? P : 0, P);
     case 'gridSingle':
     case 'gridMultiple': {
+      // Зөв хариугүй мөр max-д орохгүй
+      const keyed = q.rows.filter((row) => (q.correct[row.id]?.length ?? 0) > 0);
       let awarded = 0;
-      for (const row of q.rows) if (sameSet(answer?.grid?.[row.id] ?? [], q.correct[row.id] ?? [])) awarded += P;
-      return done(awarded, P * q.rows.length);
+      for (const row of keyed) if (sameSet(answer?.grid?.[row.id] ?? [], q.correct[row.id] ?? [])) awarded += P;
+      return done(awarded, P * keyed.length);
     }
   }
 }

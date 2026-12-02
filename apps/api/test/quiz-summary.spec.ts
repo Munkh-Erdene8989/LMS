@@ -71,6 +71,7 @@ const attempt = (userId: string, courseId: string, lessonId: string, o: AttemptO
       maxPoints: o.maxPoints ?? 10,
       earnedPoints: 0,
       results: o.results ?? undefined,
+      gradedAt: (o.status ?? 'GRADED') === 'GRADED' ? new Date() : null,
     },
   });
 

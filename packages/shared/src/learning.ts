@@ -1,7 +1,7 @@
 /** Суралцах: "Миний сургалт", lesson-ы явц, quiz (ticket 12). */
 
 import type { LessonType } from './catalog';
-import type { QuizAnswerV2 } from './quiz';
+import type { QuizAnswerV2, QuizQuestionResult, QuizViewV2, StoredQuizV2 } from './quiz';
 
 /** Видеог энэ хувиас дээш үзвэл lesson дууссанд тооцно. */
 export const VIDEO_COMPLETE_PERCENT = 90;
@@ -107,6 +107,12 @@ export interface QuizAttemptView {
   gradedAt: string | null;
   /** `releaseMode: manual` үед null — оноо learner-т нээгдээгүй */
   releasedAt: string | null;
+  /** Learner-т: өөрийн илгээсэн хариултууд */
+  answers?: QuizAnswerV2[];
+  /** Learner-т: оноо нээгдсэн ба settings (showMissed/showPoints/showCorrect) зөвшөөрсөн үед л */
+  results?: QuizQuestionResult[] | null;
+  /** Learner-т: илгээх үеийн quiz. Зөв хариу харуулах эрхтэй үед бүтэн, үгүй бол түлхүүргүй view */
+  quizSnapshot?: StoredQuizV2 | QuizViewV2 | null;
 }
 
 /** `PATCH /learning/lessons/:id/quiz/attempts/:attemptId` — бүх хариултыг бүтнээр нь солино (autosave) */

@@ -1,7 +1,7 @@
 import { quizV2Schema, toQuizViewV2, type QuizAnswerV2, type QuizQuestion, type StoredQuizV2 } from '@lms/shared';
 import { QuizInputV2, quizProblems } from '../src/catalog/quiz-v2';
 import { scoreQuizV2, shortAnswerMatches } from '@lms/shared';
-import { unansweredRequired } from '../src/learning/quiz';
+import { answersMatchQuiz, unansweredRequired } from '../src/learning/quiz';
 
 // Хүснэгтийн тест биш, цэвэр unit: оноолох engine, schema, learner view, problems.
 
@@ -117,7 +117,7 @@ describe('scoreQuizV2 — сонголттой асуулт', () => {
 
   it('буруу хариулт → INVALID_ANSWERS (байхгүй асуулт, давхардал, байхгүй сонголт, single-д олон)', () => {
     const q = quiz([single('q1', ['a']), multiple('m', ['a'])]);
-    const bad = (answers: QuizAnswerV2[]) => expect(() => scoreQuizV2(q, answers)).toThrow();
+    const bad = (answers: QuizAnswerV2[]) => expect(answersMatchQuiz(q, answers)).toBe(false);
     bad([ans('nope')]);
     bad([ans('q1'), ans('q1')]);
     bad([ans('q1', { optionIds: ['x'] })]);
@@ -185,8 +185,8 @@ describe('scoreQuizV2 — урт хариулт, файл', () => {
 
   it('хоосон үлдсэн бол needsReview үгүй; хязгаараас хэтэрвэл INVALID_ANSWERS', () => {
     expect(scoreQuizV2(q, []).needsReview).toBe(false);
-    expect(() => scoreQuizV2(q, [ans('p', { text: 'x'.repeat(51) })])).toThrow();
-    expect(() => scoreQuizV2(q, [ans('f', { fileKeys: ['a', 'b', 'c'] })])).toThrow();
+    expect(answersMatchQuiz(q, [ans('p', { text: 'x'.repeat(51) })])).toBe(false);
+    expect(answersMatchQuiz(q, [ans('f', { fileKeys: ['a', 'b', 'c'] })])).toBe(false);
   });
 });
 
@@ -199,15 +199,15 @@ describe('scoreQuizV2 — scale, огноо, цаг', () => {
       [0, 0],
     ]);
     expect(scoreQuizV2(q, [ans('a', { value: '5' })]).earnedPoints).toBe(0);
-    expect(() => scoreQuizV2(q, [ans('a', { value: '9' })])).toThrow();
-    expect(() => scoreQuizV2(q, [ans('a', { value: '2.5' })])).toThrow();
+    expect(answersMatchQuiz(q, [ans('a', { value: '9' })])).toBe(false);
+    expect(answersMatchQuiz(q, [ans('a', { value: '2.5' })])).toBe(false);
   });
 
   it('date: жилтэй/жилгүй; жилгүй үед YYYY-MM-DD ирсэн ч MM-DD-ээр харьцуулна', () => {
     const withYear = quiz([{ ...base('d'), type: 'date', includeYear: true, correctValue: '2024-02-29' }]);
     expect(scoreQuizV2(withYear, [ans('d', { value: '2024-02-29' })]).earnedPoints).toBe(2);
     expect(scoreQuizV2(withYear, [ans('d', { value: '2023-02-28' })]).earnedPoints).toBe(0);
-    expect(() => scoreQuizV2(withYear, [ans('d', { value: '2023-02-30' })])).toThrow();
+    expect(answersMatchQuiz(withYear, [ans('d', { value: '2023-02-30' })])).toBe(false);
     const noYear = quiz([{ ...base('d'), type: 'date', includeYear: false, correctValue: '12-25' }]);
     expect(scoreQuizV2(noYear, [ans('d', { value: '12-25' })]).earnedPoints).toBe(2);
     expect(scoreQuizV2(noYear, [ans('d', { value: '1999-12-25' })]).earnedPoints).toBe(2);
@@ -225,7 +225,7 @@ describe('scoreQuizV2 — scale, огноо, цаг', () => {
       [0, 0],
     ]);
     expect(scoreQuizV2(q, [ans('t', { value: '09:31' })]).earnedPoints).toBe(0);
-    expect(() => scoreQuizV2(q, [ans('t', { value: '25:00' })])).toThrow();
+    expect(answersMatchQuiz(q, [ans('t', { value: '25:00' })])).toBe(false);
   });
 });
 
@@ -243,9 +243,9 @@ describe('scoreQuizV2 — grid', () => {
   it('gridSingle: мөрөнд нэг сонголт; олон сонголт, байхгүй мөр/багана → INVALID_ANSWERS', () => {
     const q = quiz([grid('g', 'gridSingle', { r1: ['c1'], r2: ['c2'] })]);
     expect(scoreQuizV2(q, [ans('g', { grid: { r1: ['c1'], r2: ['c3'] } })]).earnedPoints).toBe(2);
-    expect(() => scoreQuizV2(q, [ans('g', { grid: { r1: ['c1', 'c2'] } })])).toThrow();
-    expect(() => scoreQuizV2(q, [ans('g', { grid: { rX: ['c1'] } })])).toThrow();
-    expect(() => scoreQuizV2(q, [ans('g', { grid: { r1: ['cX'] } })])).toThrow();
+    expect(answersMatchQuiz(q, [ans('g', { grid: { r1: ['c1', 'c2'] } })])).toBe(false);
+    expect(answersMatchQuiz(q, [ans('g', { grid: { rX: ['c1'] } })])).toBe(false);
+    expect(answersMatchQuiz(q, [ans('g', { grid: { r1: ['cX'] } })])).toBe(false);
   });
 
   it('зөв хариугүй мөр max-д орохгүй', () => {
@@ -267,7 +267,7 @@ describe('scoreQuizV2 — нийт оноо', () => {
     expect([r.earnedPoints, r.maxPoints, r.scorePercent]).toEqual([5, 5, 100]);
     const none = scoreQuizV2(quiz([single('a', ['a'], { points: 0 })]), [ans('a', { optionIds: ['aa'] })]);
     expect([none.earnedPoints, none.maxPoints, none.scorePercent, none.needsReview]).toEqual([0, 0, 0, false]);
-    expect(scoreQuizV2(quiz([]), [])).toMatchObject({ results: [], earned: 0, max: 0, scorePercent: 0 });
+    expect(scoreQuizV2(quiz([]), [])).toMatchObject({ results: [], earnedPoints: 0, maxPoints: 0, scorePercent: 0 });
   });
 
   it('visitedQuestionIds: үзээгүй асуулт results/max-д орохгүй; үзээгүй асуултын хариултыг үл тооно', () => {
