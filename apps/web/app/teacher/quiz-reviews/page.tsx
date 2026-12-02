@@ -28,7 +28,7 @@ export default function QuizReviewQueuePage() {
   return (
     <div className={s.page}>
       <h1 className={s.title}>{t('quizReview.title')}</h1>
-      {queue && <p className="muted">{t('quizReview.pendingCount', { count: queue.pendingCount })}</p>}
+      {queue && queue.items.length > 0 && <p className={s.sub}>{t('quizReview.pendingCount', { count: queue.pendingCount })}</p>}
       {error && (
         <p role="alert" className={s.error}>
           {error}
@@ -45,22 +45,40 @@ export default function QuizReviewQueuePage() {
           <EmptyState title={t('quizReview.empty')} />
         </div>
       )}
-      <div className={s.stack}>
-        {queue?.items.map((i) => (
-          <section key={i.attemptId} className={`card ${s.card}`}>
-            <div className={s.rowBetween}>
-              <strong>{i.learner.name ?? t('quizReview.unnamed')}</strong>
-              <small className="muted">{t('quizReview.submittedAt', { date: formatDate(i.submittedAt) })}</small>
-            </div>
-            <small className="muted">
-              {i.course.title} · {i.lesson.title} · {t('quizReview.pendingQuestions', { count: i.pendingQuestionCount })}
-            </small>
-            <Link className="btn" href={`/teacher/quiz-reviews/${i.attemptId}`}>
-              {t('quizReview.open')}
-            </Link>
-          </section>
-        ))}
-      </div>
+      {queue && queue.items.length > 0 && (
+        <div className={`card ${s.tableWrap}`}>
+          <table className={s.table}>
+            <thead>
+              <tr>
+                <th scope="col">{t('teacherUi.reviewQueueCols')}</th>
+                <th scope="col">{t('teacherUi.reviewColCourse')}</th>
+                <th scope="col">{t('teacherUi.reviewColSubmitted')}</th>
+                <th scope="col" className={s.num}>
+                  {t('teacherUi.reviewColPending')}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {queue.items.map((i) => (
+                <tr key={i.attemptId} className={s.rowLink}>
+                  <td>
+                    <Link className={s.courseLink} href={`/teacher/quiz-reviews/${i.attemptId}`}>
+                      {i.learner.name ?? t('quizReview.unnamed')}
+                    </Link>
+                  </td>
+                  <td>
+                    {i.lesson.title}
+                    <br />
+                    <small className="muted">{i.course.title}</small>
+                  </td>
+                  <td>{formatDate(i.submittedAt)}</td>
+                  <td className={s.num}>{i.pendingQuestionCount}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

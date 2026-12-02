@@ -108,14 +108,14 @@ export default function TeacherOverviewPage() {
           <KpiCard label={t('teacherUi.kpiCredits')} value={cur ? formatCredits(cur.credits) : null} compare={compare((x) => x.credits)} />
         </KpiGrid>
         <Link href="/teacher/analytics" className={ds.anchor}>
-          {t('teacherUi.fullAnalytics')} →
+          {t('teacherUi.fullAnalytics')}
         </Link>
       </section>
 
       <section className={ds.stack} aria-labelledby="live-title">
         <SectionHead id="live-title" title={t('teacherUi.upcomingLiveTitle')}>
           <Link href="/teacher/live" className={ds.anchor}>
-            {t('teacherUi.allLive')} →
+            {t('teacherUi.allLive')}
           </Link>
         </SectionHead>
         {!upcoming && <Skeleton height={120} radius={12} />}

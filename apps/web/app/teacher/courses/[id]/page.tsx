@@ -1,6 +1,7 @@
 'use client';
 
-import { use, useCallback, useEffect, useState, type FormEvent } from 'react';
+import { use, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import {
   ASSIGNMENT_MAX_SCORE_LIMIT,
   AVAILABLE_LESSON_TYPES,
@@ -56,6 +57,12 @@ export default function CourseEditorPage({ params }: { params: Promise<{ id: str
   const [course, setCourse] = useState<CourseDetail | null>(null);
   const [categories, setCategories] = useState<CategoryNode[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+
+  // Алдаа дэлгэцийн дээд талд гардаг тул доороос хадгалахад харагдахгүй байж болно: харагдуулна
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [error]);
 
   useEffect(() => {
     api<CourseDetail>(`/teacher/courses/${id}`)
@@ -104,10 +111,15 @@ export default function CourseEditorPage({ params }: { params: Promise<{ id: str
 
   return (
     <div className={s.page}>
+      <Link className={s.back} href="/teacher/courses">
+        {t('teacherUi.backToCourses')}
+      </Link>
       <div className={s.pageHead}>
         <h1 className={s.title}>{course.title}</h1>
-        <StatusBadge status={course.status} />
-        {isPrivate && <span className="badge-status">{t('course.privateBadge')}</span>}
+        <span className={s.row}>
+          <StatusBadge status={course.status} />
+          {isPrivate && <span className="badge-status">{t('course.privateBadge')}</span>}
+        </span>
       </div>
       {isPrivate && <p className="muted">{t('course.privateHint')}</p>}
 
@@ -118,7 +130,7 @@ export default function CourseEditorPage({ params }: { params: Promise<{ id: str
       )}
       {locked && <p className="card">{t('course.inReviewLocked')}</p>}
       {error && (
-        <p role="alert" className={s.error}>
+        <p ref={errorRef} role="alert" className={`card ${s.cardDanger} ${s.error}`}>
           {error}
         </p>
       )}
@@ -131,6 +143,7 @@ export default function CourseEditorPage({ params }: { params: Promise<{ id: str
           {course.status !== 'PUBLISHED' && course.problems.length > 0 && (
             <div>
               <strong>{t('course.problems')}</strong>
+              <p className={s.hint}>{t('teacherUi.courseSubmitHint')}</p>
               <ul className={s.problems}>
                 {course.problems.map((p) => (
                   <li key={p}>{p}</li>
@@ -284,7 +297,7 @@ function CourseInfo({ course, categories, locked, run }: { course: CourseDetail;
             <Button type="submit" loading={saving} loadingLabel={t('teacherUi.saving')}>
               {t('course.save')}
             </Button>
-            {dirty && <small className={s.dirty}>{t('teacherUi.unsaved')}</small>}
+            {dirty && <small className={s.dirtyDot}>{t('teacherUi.unsaved')}</small>}
           </div>
         </fieldset>
       </form>
@@ -341,10 +354,10 @@ function Curriculum({ course, locked, run, isPrivate }: { course: CourseDetail; 
             {sec.lessons.map((l, li) => (
               <li key={l.id}>
                 <div className={s.lessonRow}>
-                  <span>
-                    {l.title} <small className={s.lessonMeta}>· {t(`course.type${l.type}` as MessageKey)}</small>{' '}
-                    {!isPrivate && <small className={s.lessonMeta}>· {t('course.credits', { count: l.priceCredits })}</small>}
-                    {!isPrivate && l.isFreePreview &&<small className={s.lessonMeta}> · preview</small>}
+                  <span className={s.lessonTitle}>
+                    {l.title} <small className={s.lessonMeta}>{t(`course.type${l.type}` as MessageKey)}</small>
+                    {!isPrivate && <small className={s.lessonMeta}>, {t('course.credits', { count: l.priceCredits })}</small>}
+                    {!isPrivate && l.isFreePreview && <small className={s.lessonMeta}>, {t('teacherUi.freePreviewBadge')}</small>}
                   </span>
                   <span className={s.row}>
                     {l.archived ? <span className="badge-status">{t('course.archived')}</span> : <LessonStatusBadge status={l.reviewStatus} />}
@@ -838,7 +851,7 @@ function LessonEditor({
           </p>
         )}
 
-        <div className={s.row}>
+        <div className={s.stickyBar}>
           <Button type="submit" loading={saving} loadingLabel={t('teacherUi.saving')}>
             {t('course.save')}
           </Button>
@@ -856,7 +869,7 @@ function LessonEditor({
           >
             {t('course.remove')}
           </Button>
-          {dirty && <small className={s.dirty}>{t('teacherUi.unsaved')}</small>}
+          {dirty && <small className={s.dirtyDot}>{t('teacherUi.unsaved')}</small>}
         </div>
       </fieldset>
       {lesson.type === 'QUIZ' && (

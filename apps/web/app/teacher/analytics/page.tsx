@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { Suspense, useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import type {
   AnalyticsGranularity,
@@ -13,9 +13,11 @@ import { api, errorText, useApiFailure } from '@/lib/client-api';
 import { formatMnt, formatNumber } from '@/lib/format';
 import { t, type MessageKey } from '@/lib/i18n';
 import { Button } from '../../ui/button';
+import { PageLoading } from '../../ui/page-loading';
 import { Skeleton } from '../../ui/skeleton';
 import { EmptyValue } from '../../ui/empty-value';
 import s from '../teacher.module.css';
+import { useUrlState } from '../use-url-state';
 
 type Metric = 'credits' | 'earningMnt' | 'sales';
 const METRIC_LABEL: Record<Metric, MessageKey> = {
@@ -41,13 +43,29 @@ function duration(sec: number | null): ReactNode {
  * Орлогын дэлгэрэнгүй, payout — `/teacher/earnings`; referral линк — `/teacher/referral`.
  */
 export default function TeacherAnalyticsPage() {
+  return (
+    <Suspense fallback={<PageLoading container="none" cards={2} />}>
+      <TeacherAnalytics />
+    </Suspense>
+  );
+}
+
+function TeacherAnalytics() {
   const fail = useApiFailure();
+  const url = useUrlState();
+  // Хүрээ, алхам, үзүүлэлт URL-д хадгалагдана (хуваалцах, refresh)
+  const initial = useRef({
+    granularity: (url.get('g') === 'month' ? 'month' : 'day') as AnalyticsGranularity,
+    from: url.get('from') ?? undefined,
+    to: url.get('to') ?? undefined,
+    metric: (['credits', 'earningMnt', 'sales'] as const).find((m) => m === url.get('metric')) ?? 'credits',
+  });
   const [view, setView] = useState<TeacherAnalyticsView | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [granularity, setGranularity] = useState<AnalyticsGranularity>('day');
+  const [granularity, setGranularity] = useState<AnalyticsGranularity>(initial.current.granularity);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [metric, setMetric] = useState<Metric>('credits');
+  const [metric, setMetric] = useState<Metric>(initial.current.metric);
 
   const onError = useCallback(
     (err: unknown) => {
@@ -74,7 +92,7 @@ export default function TeacherAnalyticsPage() {
     [onError],
   );
 
-  useEffect(() => load({ granularity: 'day' }), [load]);
+  useEffect(() => load(initial.current), [load]);
 
   if (!view) {
     return (
@@ -106,6 +124,7 @@ export default function TeacherAnalyticsPage() {
         onSubmit={(e) => {
           e.preventDefault();
           load({ granularity, from, to });
+          url.set({ g: granularity === 'day' ? null : granularity, from, to });
         }}
       >
         <label className={s.field}>
@@ -118,6 +137,7 @@ export default function TeacherAnalyticsPage() {
               const g = e.target.value as AnalyticsGranularity;
               setGranularity(g);
               load({ granularity: g }); // алхам солиход анхдагч хүрээ
+              url.set({ g: g === 'day' ? null : g, from: null, to: null });
             }}
           >
             <option value="day">{t('analytics.day')}</option>
@@ -157,7 +177,10 @@ export default function TeacherAnalyticsPage() {
         </p>
       )}
 
-      <SalesChart series={view.series} metric={metric} onMetric={setMetric} />
+      <SalesChart series={view.series} metric={metric} onMetric={(m) => {
+          setMetric(m);
+          url.set({ metric: m === 'credits' ? null : m });
+        }} />
       <Attribution view={view} />
       <Courses view={view} />
       <Lessons view={view} />

@@ -10,6 +10,7 @@ import { Button } from '../../../ui/button';
 import { Skeleton } from '../../../ui/skeleton';
 import { useToast } from '../../../ui/toast';
 import s from '../../teacher.module.css';
+import { useUnsavedWarning } from '../../use-unsaved';
 
 /** Оролдлогын дэлгэрэнгүй: хариулт (урт текст, файл signed URL), асуулт бүрт оноо + тайлбар, түүх, оноо гаргах, дахин оноолох. */
 export default function QuizReviewDetailPage() {
@@ -59,20 +60,28 @@ export default function QuizReviewDetailPage() {
     );
   }
 
+  const todo = view.questions.filter((q) => q.result.needsReview).length;
   const name = (id: string) => view.questions.find((q) => q.id === id)?.text ?? id;
 
   return (
     <div className={s.page}>
-      <Link href="/teacher/quiz-reviews">{t('quizReview.back')}</Link>
-      <h1 className={s.title}>{view.lesson.title}</h1>
-      <p className="muted">
-        {view.learner.name ?? t('quizReview.unnamed')} · {view.course.title} ·{' '}
-        {view.status === 'GRADED' ? t('quizReview.statusGraded') : t('quizReview.statusPending')}
-      </p>
-      <p>
-        <strong>{t('quizReview.total', { earned: view.earnedPoints, max: view.maxPoints, percent: view.scorePercent })}</strong> ·{' '}
-        {view.passed ? t('quizReview.passed') : t('quizReview.failed')} ·{' '}
-        {view.releasedAt ? t('quizReview.released') : t('quizReview.notReleased')}
+      <Link className={s.back} href="/teacher/quiz-reviews">
+        {t('teacherUi.backToReviews')}
+      </Link>
+      <div className={s.stack}>
+        <h1 className={s.title}>{view.lesson.title}</h1>
+        <p className={s.sub}>
+          {view.learner.name ?? t('quizReview.unnamed')}, {view.course.title}
+        </p>
+      </div>
+      <div className={s.reviewHead}>
+        <strong>{t('quizReview.total', { earned: view.earnedPoints, max: view.maxPoints, percent: view.scorePercent })}</strong>
+        <span className="badge-status">{view.status === 'GRADED' ? t('quizReview.statusGraded') : t('quizReview.statusPending')}</span>
+        <span className="badge-status">{view.passed ? t('quizReview.passed') : t('quizReview.failed')}</span>
+        <span className="badge-status">{view.releasedAt ? t('quizReview.released') : t('quizReview.notReleased')}</span>
+      </div>
+      <p className={s.sub} aria-live="polite">
+        {todo > 0 ? t('teacherUi.reviewProgress', { count: todo }) : t('teacherUi.reviewAllDone')}
       </p>
       {error && (
         <p role="alert" className={s.error}>
@@ -109,10 +118,11 @@ export default function QuizReviewDetailPage() {
         </Button>
       </div>
 
-      {view.questions.map((q) => (
+      {view.questions.map((q, qi) => (
         <QuestionCard
           key={q.id}
           q={q}
+          n={qi + 1}
           attemptId={attemptId}
           onSaved={(v) => {
             setView(v);
@@ -151,12 +161,13 @@ function answerText(q: QuizReviewQuestionView): string {
   return '';
 }
 
-function QuestionCard({ q, attemptId, onSaved }: { q: QuizReviewQuestionView; attemptId: string; onSaved: (v: QuizReviewAttemptView) => void }) {
+function QuestionCard({ q, n, attemptId, onSaved }: { q: QuizReviewQuestionView; n: number; attemptId: string; onSaved: (v: QuizReviewAttemptView) => void }) {
   const [points, setPoints] = useState(String(q.result.pointsAwarded));
   const [comment, setComment] = useState(q.result.comment ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const text = answerText(q);
+  useUnsavedWarning(points !== String(q.result.pointsAwarded) || comment !== (q.result.comment ?? ''));
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -173,12 +184,15 @@ function QuestionCard({ q, attemptId, onSaved }: { q: QuizReviewQuestionView; at
   }
 
   return (
-    <section className={`card ${s.card}`}>
+    <section className={`card ${s.card} ${q.result.needsReview ? s.cardTodo : s.cardDone}`} aria-labelledby={`q-${q.id}`}>
       <div className={s.rowBetween}>
-        <strong>{q.text}</strong>
-        {q.result.needsReview && <small className="muted">{t('quizReview.needsReview')}</small>}
+        <h2 id={`q-${q.id}`} className={s.sectionTitle}>
+          <span className={s.sub}>{t('teacherUi.reviewQuestionN', { n })}. </span>
+          {q.text}
+        </h2>
+        {q.result.needsReview && <span className="badge-status">{t('quizReview.needsReview')}</span>}
       </div>
-      <p className={s.pre}>{text || <span className="muted">{t('quizReview.noAnswer')}</span>}</p>
+      <p className={`${s.answerBox} ${s.pre}`}>{text || <span className="muted">{t('quizReview.noAnswer')}</span>}</p>
       {q.files.map((f, i) => (
         <a key={f.key} className="btn" href={f.url} target="_blank" rel="noopener noreferrer">
           {t('quizReview.openFile', { n: i + 1 })}
@@ -219,7 +233,7 @@ function QuestionCard({ q, attemptId, onSaved }: { q: QuizReviewQuestionView; at
             {error}
           </small>
         )}
-        <Button type="submit" className={s.startSelf} loading={busy}>
+        <Button type="submit" className={s.startSelf} loading={busy} loadingLabel={t('teacherUi.reviewSaving')}>
           {t('quizReview.save')}
         </Button>
       </form>
