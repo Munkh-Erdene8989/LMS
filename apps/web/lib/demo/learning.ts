@@ -61,45 +61,58 @@ function contentFor(ref: LessonRef): LessonContent {
         maxScore: 100,
         instructions: `## ${item.title}\n\nӨмнөх хичээлүүдээр сурсан зүйлээ ашиглан жижиг ажил хийж илгээнэ үү.\n\n1. Даалгаврын нөхцөлийг сайтар уншина\n2. Хариултаа текстээр бичнэ эсвэл файл хавсаргана\n3. Багш шалгаж, оноо болон санал бичнэ`,
       };
-    case 'QUIZ':
+    case 'QUIZ': {
+      const sectionId = `${item.id}-s1`;
+      const base = { sectionId, description: '', required: false, points: 1, media: null };
+      const opt = (qid: string, k: string, text: string) => ({ id: `${qid}-${k}`, text, media: null });
+      const single = (qid: string, text: string, options: [string, string][]) => ({
+        ...base,
+        id: qid,
+        type: 'single' as const,
+        text,
+        options: options.map(([k, label]) => ({ ...opt(qid, k, label), goToSectionId: null })),
+      });
       return {
         type: 'QUIZ',
-        passPercent: 70,
-        questions: [
-          {
-            id: `${item.id}-q1`,
-            text: 'Энэ хэсгийн хамгийн чухал ойлголт аль нь вэ?',
-            multiple: false,
-            options: [
-              { id: `${item.id}-q1-a`, text: 'Суурь ойлголтыг эхэлж ойлгох' },
-              { id: `${item.id}-q1-b`, text: 'Бүх зүйлийг цээжлэх' },
-              { id: `${item.id}-q1-c`, text: 'Дасгал хийхгүй өнгөрөх' },
-            ],
+        revealed: false,
+        quiz: {
+          version: 2,
+          settings: {
+            passPercent: 70,
+            maxAttempts: null,
+            shuffleQuestions: false,
+            shuffleOptions: false,
+            releaseMode: 'immediate',
+            showMissed: false,
+            showCorrect: 'never',
+            showPoints: false,
           },
-          {
-            id: `${item.id}-q2`,
-            text: 'Дараахаас үр дүнтэй суралцах аргуудыг сонгоно уу.',
-            multiple: true,
-            options: [
-              { id: `${item.id}-q2-a`, text: 'Өдөр бүр бага багаар давтах' },
-              { id: `${item.id}-q2-b`, text: 'Сурсанаа жишээнд хэрэглэх' },
-              { id: `${item.id}-q2-c`, text: 'Нэг дор бүгдийг үзэж дуусгах' },
-            ],
-          },
-          {
-            id: `${item.id}-q3`,
-            text: 'Асуулт гарвал юу хийх вэ?',
-            multiple: false,
-            options: [
-              {
-                id: `${item.id}-q3-a`,
-                text: 'Community-д асууж, багшаас тодруулах',
-              },
-              { id: `${item.id}-q3-b`, text: 'Орхиж цааш явах' },
-            ],
-          },
-        ],
+          sections: [{ id: sectionId, title: '', description: '', media: null, next: { kind: 'submit' } }],
+          questions: [
+            single(`${item.id}-q1`, 'Энэ хэсгийн хамгийн чухал ойлголт аль нь вэ?', [
+              ['a', 'Суурь ойлголтыг эхэлж ойлгох'],
+              ['b', 'Бүх зүйлийг цээжлэх'],
+              ['c', 'Дасгал хийхгүй өнгөрөх'],
+            ]),
+            {
+              ...base,
+              id: `${item.id}-q2`,
+              type: 'multiple',
+              text: 'Дараахаас үр дүнтэй суралцах аргуудыг сонгоно уу.',
+              options: [
+                opt(`${item.id}-q2`, 'a', 'Өдөр бүр бага багаар давтах'),
+                opt(`${item.id}-q2`, 'b', 'Сурсанаа жишээнд хэрэглэх'),
+                opt(`${item.id}-q2`, 'c', 'Нэг дор бүгдийг үзэж дуусгах'),
+              ],
+            },
+            single(`${item.id}-q3`, 'Асуулт гарвал юу хийх вэ?', [
+              ['a', 'Community-д асууж, багшаас тодруулах'],
+              ['b', 'Орхиж цааш явах'],
+            ]),
+          ],
+        },
       };
+    }
     case 'PDF':
       return { type: 'PDF', fileName: null, size: null, url: null };
     case 'LIVE':

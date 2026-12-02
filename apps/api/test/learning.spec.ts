@@ -2,6 +2,7 @@ import type { LessonType, Prisma } from '@lms/db';
 import { grantRoleByIdentifier } from '../src/admin/roles';
 import { CREDIT_TX_OPTIONS, CreditsService } from '../src/credits/credits.service';
 import { createTestApp, loginByEmail, type TestApp } from './harness';
+import { legacyStoredToV2 } from './quiz-fixtures';
 
 jest.setTimeout(180_000);
 
@@ -91,7 +92,7 @@ async function course(teacherId: string, lessons: LessonSpec[] = [{ type: 'TEXT'
         archivedAt: l.archived ? new Date() : null,
         content:
           l.content ??
-          (type === 'QUIZ' ? QUIZ : type === 'PDF' ? { fileKey: null, fileName: null, size: null } : type === 'TEXT' ? { markdown: 'агуулга' } : {}),
+          (type === 'QUIZ' ? legacyStoredToV2(QUIZ) : type === 'PDF' ? { fileKey: null, fileName: null, size: null } : type === 'TEXT' ? { markdown: 'агуулга' } : {}),
       },
     });
     ids.push(lesson.id);
@@ -120,6 +121,7 @@ function expectNoAnswers(body: unknown) {
   expect(json).not.toContain('answerKey');
   expect(json).not.toContain('correctOption');
   expect(json).not.toMatch(/"correct"/);
+  for (const key of ['correctValue', 'acceptedAnswers', 'numericTolerance', 'feedback']) expect(json).not.toContain(key);
 }
 
 // ---------------------------------------------------------------------------
@@ -162,11 +164,16 @@ describe('Quiz — эрх', () => {
 
     const lesson = (await u.agent.get(`/catalog/lessons/${quizId}`).expect(200)).body;
     expect(lesson.access).toBe('OWNED');
-    expect(lesson.content).toEqual({
-      type: 'QUIZ',
-      passPercent: 60,
-      questions: QUIZ.questions.map(({ correctOptionIds: _c, ...q }) => q),
-    });
+    expect(lesson.content).toMatchObject({ type: 'QUIZ', revealed: false, quiz: { version: 2, settings: { passPercent: 60 } } });
+    expect(lesson.content.quiz.questions.map((q: { id: string; type: string }) => [q.id, q.type])).toEqual([
+      [Q1, 'single'],
+      [Q2, 'multiple'],
+      [Q3, 'single'],
+    ]);
+    // Асуулт бүр зөвхөн learner-д харагдах талбартай (зөв хариу, feedback-гүй)
+    expect(Object.keys(lesson.content.quiz.questions[0]).sort()).toEqual(
+      ['description', 'id', 'media', 'options', 'points', 'required', 'sectionId', 'text', 'type'],
+    );
     expectNoAnswers(lesson);
 
     const state = (await u.agent.get(`/learning/lessons/${quizId}`).expect(200)).body;
@@ -180,7 +187,12 @@ describe('Quiz — эрх', () => {
     expect(asTeacher.access).toBe('TEACHER');
     expectNoAnswers(asTeacher);
     const editor = (await tch.agent.get(`/teacher/courses/${c.id}`).expect(200)).body;
-    expect(editor.sections[0].lessons[2].content.answerKey).toEqual({ [Q1]: [Q1B], [Q2]: [Q2A, Q2C], [Q3]: [Q3A] });
+    expect(editor.sections[0].lessons[2].content.revealed).toBe(true);
+    expect(editor.sections[0].lessons[2].content.quiz.questions.map((q: { id: string; correctOptionIds: string[] }) => [q.id, q.correctOptionIds])).toEqual([
+      [Q1, [Q1B]],
+      [Q2, [Q2A, Q2C]],
+      [Q3, [Q3A]],
+    ]);
   });
 
   it('free preview quiz-ийг худалдан авалтгүй бөглөнө', async () => {
@@ -282,7 +294,8 @@ describe('Quiz зохиох (багш)', () => {
     const s = (await tch.agent.post(`/teacher/courses/${created.id}/sections`).send({ title: '1' }).expect(201)).body;
     const d = (await tch.agent.post(`/teacher/sections/${s.sections[0].id}/lessons`).send({ title: 'Шалгалт', type: 'QUIZ' }).expect(201)).body;
     const lesson = d.sections[0].lessons[0];
-    expect(lesson.content).toEqual({ type: 'QUIZ', passPercent: 70, questions: [], answerKey: {} });
+    expect(lesson.content).toMatchObject({ type: 'QUIZ', revealed: true, quiz: { version: 2, settings: { passPercent: 70 }, questions: [] } });
+    expect(lesson.content.quiz.sections).toHaveLength(1);
     expect(lesson.problems).toContain('Quiz-д асуулт алга');
 
     const patch = (content: unknown) => tch.agent.patch(`/teacher/lessons/${lesson.id}`).send({ content });
@@ -296,9 +309,13 @@ describe('Quiz зохиох (багш)', () => {
       }).expect(200)
     ).body.sections[0].lessons[0];
     expect(view.problems).toEqual([]);
-    const [q1, q2] = view.content.questions;
-    expect(view.content.passPercent).toBe(50);
-    expect(view.content.answerKey).toEqual({ [q1.id]: [q1.options[1].id], [q2.id]: [q2.options[0].id, q2.options[1].id] });
+    // Хуучин хэлбэрийн оролт v2 болж хадгалагдана (нэг section, points 1)
+    const [q1, q2] = view.content.quiz.questions;
+    expect(view.content.quiz.settings.passPercent).toBe(50);
+    expect([q1.type, q2.type]).toEqual(['single', 'multiple']);
+    expect([q1.points, q2.points]).toEqual([1, 1]);
+    expect(q1.correctOptionIds).toEqual([q1.options[1].id]);
+    expect(q2.correctOptionIds).toEqual([q2.options[0].id, q2.options[1].id]);
 
     // id-г хадгалж засварлана; нэг сонголттойд 2 зөв, зөвгүй асуулт → problems
     view = (
@@ -310,9 +327,12 @@ describe('Quiz зохиох (багш)', () => {
         ],
       }).expect(200)
     ).body.sections[0].lessons[0];
-    expect(view.content.questions[0].id).toBe(q1.id);
-    expect(view.content.questions[0].options[0].id).toBe(q1.options[0].id);
-    expect(view.problems).toEqual(['1-р асуулт: нэг сонголттой асуултад нэг л зөв хариулт', '2-р асуулт: зөв хариулт сонгоогүй']);
+    expect(view.content.quiz.questions[0].id).toBe(q1.id);
+    expect(view.content.quiz.questions[0].options[0].id).toBe(q1.options[0].id);
+    expect(view.problems).toEqual([
+      '1-р асуулт (нэг сонголттой): нэг сонголттой асуултад нэг л зөв хариулт',
+      '2-р асуулт (олон сонголттой): зөв хариулт сонгоогүй',
+    ]);
 
     expect((await patch({ passPercent: 101, questions: [] }).expect(400)).body.code).toBe('CONTENT_TYPE_MISMATCH');
     expect((await patch({ markdown: 'x' }).expect(400)).body.code).toBe('CONTENT_TYPE_MISMATCH');

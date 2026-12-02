@@ -1,6 +1,7 @@
 import type { LessonType, Prisma } from '@lms/db';
 import { ensureHouseTeacher } from '../src/organizations/house-teacher';
 import { createTestApp, loginByEmail, type TestApp } from './harness';
+import { legacyStoredToV2 } from './quiz-fixtures';
 
 jest.setTimeout(180_000);
 
@@ -53,7 +54,7 @@ async function course(teacherId: string, visibility: 'PRIVATE' | 'PUBLIC' = 'PRI
   });
   const specs: { type: LessonType; content: Prisma.InputJsonValue }[] = [
     { type: 'TEXT', content: { markdown: 'агуулга' } },
-    { type: 'QUIZ', content: QUIZ as unknown as Prisma.InputJsonValue },
+    { type: 'QUIZ', content: legacyStoredToV2(QUIZ) as unknown as Prisma.InputJsonValue },
     { type: 'VIDEO', content: {} },
     { type: 'LIVE', content: { startsAt: new Date(Date.now() + 3 * DAY).toISOString(), durationMinutes: 60, meetingUrl: 'https://meet.example/x' } },
   ];

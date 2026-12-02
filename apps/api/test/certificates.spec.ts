@@ -3,6 +3,7 @@ import type { LessonType, Prisma } from '@lms/db';
 import { grantRoleByIdentifier } from '../src/admin/roles';
 import { CREDIT_TX_OPTIONS, CreditsService } from '../src/credits/credits.service';
 import { createTestApp, loginByEmail, type TestApp } from './harness';
+import { legacyStoredToV2 } from './quiz-fixtures';
 
 jest.setTimeout(180_000);
 
@@ -91,7 +92,7 @@ async function course(teacherId: string, lessons: LessonSpec[] = [{ type: 'TEXT'
     const type = l.type ?? 'TEXT';
     const content: Prisma.InputJsonValue =
       type === 'QUIZ'
-        ? QUIZ
+        ? legacyStoredToV2(QUIZ)
         : type === 'PDF'
           ? { fileKey: null, fileName: null, size: null }
           : type === 'TEXT'

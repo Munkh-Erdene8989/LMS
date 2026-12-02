@@ -127,3 +127,34 @@ export function buildOrder(quiz: StoredQuizV2): QuizAttemptOrder | null {
   }
   return { questionIds, optionIds };
 }
+
+/** Заавал (`required`) хариулах ёстой боловч хоосон үлдсэн, үзсэн замын асуултууд (илгээх үед 52/51 шалгана). */
+export function unansweredRequired(quiz: StoredQuizV2, answers: QuizAnswerV2[], visitedQuestionIds?: Iterable<string>): string[] {
+  const visited = visitedQuestionIds ? new Set(visitedQuestionIds) : null;
+  const given = new Map(answers.map((a) => [a.questionId, a]));
+  return quiz.questions.filter((q) => q.required && (!visited || visited.has(q.id)) && !isAnswered(q, given.get(q.id))).map((q) => q.id);
+}
+
+function isAnswered(q: QuizQuestion, a: QuizAnswerV2 | undefined): boolean {
+  if (!a) return false;
+  switch (q.type) {
+    case 'single':
+    case 'dropdown':
+    case 'multiple':
+      return (a.optionIds?.length ?? 0) > 0;
+    case 'short':
+    case 'paragraph':
+      return (a.text ?? '').trim().length > 0;
+    case 'scale':
+    case 'date':
+    case 'time':
+      return (a.value ?? '').trim().length > 0;
+    case 'gridSingle':
+    case 'gridMultiple':
+      // Google Form-тай адил: заавал grid бол мөр бүрт хариулт шаардана.
+      return q.rows.every((r) => (a.grid?.[r.id]?.length ?? 0) > 0);
+    case 'file':
+      return (a.fileKeys?.length ?? 0) > 0;
+  }
+}
+

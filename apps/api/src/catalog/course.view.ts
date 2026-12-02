@@ -1,8 +1,8 @@
 import type { LessonAttachment, Prisma } from '@lms/db';
-import type { CourseDetail, CourseSummary, LessonAttachmentView, LessonContent, LessonView, QuizContent } from '@lms/shared';
-import { liveEndsAt } from '@lms/shared';
+import type { CourseDetail, CourseSummary, LessonAttachmentView, LessonContent, LessonView, QuizContent, StoredQuizV2 } from '@lms/shared';
+import { liveEndsAt, toQuizViewV2 } from '@lms/shared';
 import type { StorageAdapter } from '../adapters/storage';
-import { LESSON_TYPES, type AssignmentContent, type LiveContent, type PdfContent, type StoredQuiz, type TextContent, type VideoContent } from './lesson-types';
+import { LESSON_TYPES, type AssignmentContent, type LiveContent, type PdfContent, type TextContent, type VideoContent } from './lesson-types';
 
 export const courseDetailInclude = {
   teacher: { select: { id: true, name: true } },
@@ -155,7 +155,7 @@ export async function toContent(
       url: c.fileKey ? await storage.signedDownloadUrl('private', c.fileKey, ttlSeconds) : null,
     };
   }
-  if (l.type === 'QUIZ') return quizContent(l.content as unknown as StoredQuiz, revealAnswers);
+  if (l.type === 'QUIZ') return quizContent(l.content as unknown as StoredQuizV2, revealAnswers);
   if (l.type === 'VIDEO') {
     // Playback token энд биш — `POST /media/lessons/:id/playback` (эрх + төхөөрөмжийн хязгаар).
     const c = l.content as unknown as VideoContent;
@@ -175,19 +175,11 @@ export async function toContent(
 }
 
 /**
- * Quiz-ийн view. `revealAnswers` = false (learner) үед зөв хариулт (`answerKey`) огт ордоггүй —
- * асуулт, сонголтын зөвхөн id, текст.
+ * Quiz-ийн view. `revealAnswers` = false (learner) үед зөв хариулт, feedback огт ордоггүй (`toQuizViewV2`) —
+ * асуулт, сонголтын id, текст, салаалалт (`goToSectionId`) л үлдэнэ. Багш/админд бүтэн `StoredQuizV2`.
  */
-export function quizContent(c: StoredQuiz, revealAnswers: boolean): QuizContent {
-  const questions = (c.questions ?? []).map((q) => ({
-    id: q.id,
-    text: q.text,
-    multiple: q.multiple,
-    options: q.options.map((o) => ({ id: o.id, text: o.text })),
-  }));
-  const view: QuizContent = { type: 'QUIZ', passPercent: c.passPercent ?? 0, questions };
-  if (revealAnswers) view.answerKey = Object.fromEntries((c.questions ?? []).map((q) => [q.id, [...q.correctOptionIds]]));
-  return view;
+export function quizContent(c: StoredQuizV2, revealAnswers: boolean): QuizContent {
+  return revealAnswers ? { type: 'QUIZ', revealed: true, quiz: c } : { type: 'QUIZ', revealed: false, quiz: toQuizViewV2(c) };
 }
 
 /** Хичээлийн материал. `ttlSeconds` өгвөл signed URL-тай (багш/админы view), үгүй бол зөвхөн мета (learner). */

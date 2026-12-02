@@ -2,6 +2,7 @@
 
 import type { VideoLessonContent } from './media';
 import type { CourseViewerState, LessonAccessReason } from './purchases';
+import type { QuizViewV2, StoredQuizV2 } from './quiz';
 
 export type CourseLevel = 'ALL' | 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED';
 export const COURSE_LEVELS: readonly CourseLevel[] = ['ALL', 'BEGINNER', 'INTERMEDIATE', 'ADVANCED'];
@@ -102,30 +103,14 @@ export interface CategoryNode {
   children: CategoryNode[];
 }
 
-export interface QuizOption {
-  id: string;
-  text: string;
-}
-
-export interface QuizQuestionView {
-  id: string;
-  text: string;
-  /** true = олон сонголттой (бүх зөв сонголтыг яг таг сонгосон үед л зөв), false = нэг сонголттой */
-  multiple: boolean;
-  options: QuizOption[];
-}
-
 /**
- * Quiz-ийн контент. `answerKey` (асуултын id → зөв сонголтын id-ууд) ЗӨВХӨН багш/админы засварлах,
- * шалгах view-д; learner-т (`GET /catalog/lessons/:id`) хэзээ ч илгээгдэхгүй.
+ * Quiz-ийн контент (v2, ticket 49). `revealed: true` — ЗӨВХӨН багш/админы засварлах, шалгах view: бүтэн
+ * `StoredQuizV2` (зөв хариу, feedback-тэй). `revealed: false` — learner: зөв хариу, feedback хэзээ ч ороогүй
+ * (`QuizViewV2`); `GET /catalog/lessons/:id`.
  */
-export interface QuizContent {
-  type: 'QUIZ';
-  /** Тэнцэх оноо, 0–100 % */
-  passPercent: number;
-  questions: QuizQuestionView[];
-  answerKey?: Record<string, string[]>;
-}
+export type QuizContent =
+  | { type: 'QUIZ'; revealed: false; quiz: QuizViewV2 }
+  | { type: 'QUIZ'; revealed: true; quiz: StoredQuizV2 };
 
 /** Багшийн quiz засварлах оролт (`PATCH /teacher/lessons/:id { content }`). id-гүй бол API шинээр үүсгэнэ. */
 export interface QuizContentInput {
